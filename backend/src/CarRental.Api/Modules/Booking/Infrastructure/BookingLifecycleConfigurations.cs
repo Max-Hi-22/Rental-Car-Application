@@ -18,7 +18,7 @@ public sealed class BookingCancellationConfiguration : IEntityTypeConfiguration<
         e.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(1000);
         e.Property(x => x.PreviousStatus).HasColumnName("previous_status").HasConversion(new WireEnumValueConverter<BookingStatus>()).HasColumnType("varchar(48)");
         e.Property(x => x.CancelledAt).HasColumnName("cancelled_at");
-        e.Property(x => x.PolicyVersion).HasColumnName("policy_version");
+        e.Property(x => x.PolicyVersion).HasColumnName("policy_version").HasColumnType("varchar(32)").HasMaxLength(32).IsRequired();
         e.Property(x => x.FeeRateBps).HasColumnName("fee_rate_bps");
         e.Property(x => x.CreatedAt).HasColumnName("created_at");
         e.HasIndex(x => x.BookingId).IsUnique();

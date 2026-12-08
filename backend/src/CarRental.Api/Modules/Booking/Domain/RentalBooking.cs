@@ -26,9 +26,9 @@ public sealed class RentalBooking
     public long OwnerRentalEntitlement { get; init; }
     public int StateVersion { get; set; }
     public string Currency { get; init; } = string.Empty;
-    public int BillingPolicyVersion { get; init; }
-    public int CancellationPolicyVersion { get; init; }
-    public int CollateralPolicyVersion { get; init; }
+    public string BillingPolicyVersion { get; init; } = string.Empty;
+    public string CancellationPolicyVersion { get; init; } = string.Empty;
+    public string CollateralPolicyVersion { get; init; } = string.Empty;
     public Guid? PromotionId { get; init; }
     public int? PromotionVersion { get; init; }
     public string? PromotionCode { get; init; }

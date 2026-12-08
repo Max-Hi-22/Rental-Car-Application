@@ -15,9 +15,9 @@ describe('Booking frontend helpers', () => {
     expect(request).toHaveBeenCalledWith('/bookings', expect.objectContaining({ method:'POST', headers:{'Idempotency-Key':'same-key'}, body:JSON.stringify({quoteId:'quote-1',collateralType:'CASH_15M',collateralAcknowledged:true}) }))
   })
   it('sends the cancellation estimate from Payment without computing a fee', async () => {
-    const estimate:CancellationEstimateDto={bookingId:'booking-1',canCancel:true,reasonCode:null,cancellationPolicyVersion:7,feeRateBps:777,eligibleAdvanceAmount:10000,cancellationFeeAmount:1234,estimatedRefundAmount:8766,isProvisional:true,calculatedAt:'2026-12-08T12:00:00Z'}
+    const estimate:CancellationEstimateDto={bookingId:'booking-1',canCancel:true,reasonCode:null,cancellationPolicyVersion:'CANCEL_V7',feeRateBps:777,eligibleAdvanceAmount:10000,cancellationFeeAmount:1234,estimatedRefundAmount:8766,isProvisional:true,calculatedAt:'2026-12-08T12:00:00Z'}
     await bookingApi.cancel('booking-1','Đổi kế hoạch',estimate,true)
-    expect(request).toHaveBeenCalledWith('/bookings/booking-1/cancel',expect.objectContaining({method:'POST',body:JSON.stringify({reason:'Đổi kế hoạch',acceptedFeeAmount:1234,estimatePolicyVersion:7,acknowledgeProvisional:true})}))
+    expect(request).toHaveBeenCalledWith('/bookings/booking-1/cancel',expect.objectContaining({method:'POST',body:JSON.stringify({reason:'Đổi kế hoạch',acceptedFeeAmount:1234,estimatePolicyVersion:'CANCEL_V7',acknowledgeProvisional:true})}))
   })
   it('does not send an empty body for owner acceptance',async()=>{
     await bookingApi.respond('booking-1',true,'','accept-key')

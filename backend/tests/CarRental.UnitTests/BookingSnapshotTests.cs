@@ -18,7 +18,7 @@ public sealed class BookingSnapshotTests
         TotalRentalFee: 200_000, AdvancePaymentAmount: 80_000, RemainingRentalFee: 120_000,
         AdminSubsidyAmount: 0, OwnerDiscountAmount: 0, OwnerRentalEntitlement: 200_000, Currency: "VND",
         PromotionCode: null, PromotionId: null, PromotionVersion: null, FundingSource: FundingSource.None,
-        ExpiresAt: Now.AddMinutes(10), BillingPolicyVersion: 1, CancellationPolicyVersion: 1, CollateralPolicyVersion: 1,
+        ExpiresAt: Now.AddMinutes(10), BillingPolicyVersion: "BILLING_V1", CancellationPolicyVersion: "CANCEL_V1", CollateralPolicyVersion: "COLLATERAL_V1",
         CollateralRequiredAmount: 15_000_000, AllowedCollateralTypes: [CollateralType.Cash15M]);
 
     [Fact]

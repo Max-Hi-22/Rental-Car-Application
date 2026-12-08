@@ -40,13 +40,13 @@ public sealed class BookingRequestPolicyTests
         var now = new DateTimeOffset(2026, 12, 8, 8, 0, 0, TimeSpan.Zero);
         var quote = new RentalQuoteDto(Guid.NewGuid(), Guid.NewGuid(), now.AddDays(1), now.AddDays(1).AddHours(2),
             PricingMode.Hourly, 120, 2, 100000, 200000, 0, 200000, 80000, 120000, 0, 0, 200000,
-            "VND", null, null, null, FundingSource.None, now.AddMinutes(10), 1, 1, 1, 15000000, [CollateralType.Cash15M]);
+            "VND", null, null, null, FundingSource.None, now.AddMinutes(10), "BILLING_V1", "CANCEL_V1", "COLLATERAL_V1", 15000000, [CollateralType.Cash15M]);
         var visible = BookingRequestPolicy.CustomerQuote(quote);
         Assert.Equal(quote.TotalRentalFee, visible.TotalRentalFee);
         Assert.Equal(quote.AdvancePaymentAmount, visible.AdvancePaymentAmount);
         Assert.Null(visible.OwnerRentalEntitlement);
         Assert.True(BookingRequestPolicy.SameTerms(quote, quote with { }));
-        Assert.False(BookingRequestPolicy.SameTerms(quote, quote with { CancellationPolicyVersion = 2 }));
+        Assert.False(BookingRequestPolicy.SameTerms(quote, quote with { CancellationPolicyVersion = "CANCEL_V2" }));
         Assert.False(BookingRequestPolicy.SameTerms(quote, quote with { TotalRentalFee = 199000 }));
     }
 }

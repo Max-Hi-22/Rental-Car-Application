@@ -28,6 +28,9 @@ public static class BookingSnapshotFactory
         // Do not calculate, infer or default financial amounts in Booking.
         if (quote.Currency != "VND" || quote.DurationMinutes != (int)(end - start).TotalMinutes)
             throw new ArgumentException("Invalid quote currency or rental duration.");
+        if (new[] { quote.BillingPolicyVersion, quote.CancellationPolicyVersion, quote.CollateralPolicyVersion }
+            .Any(version => string.IsNullOrWhiteSpace(version) || version.Length > 32))
+            throw new ArgumentException("Invalid quote policy version.");
         if (quote.AdminSubsidyAmount is not long subsidy ||
             quote.OwnerDiscountAmount is not long ownerDiscount ||
             quote.OwnerRentalEntitlement is not long entitlement ||

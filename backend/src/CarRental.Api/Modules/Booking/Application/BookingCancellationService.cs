@@ -5,7 +5,7 @@ using CarRental.Api.Shared.Persistence;
 using CarRental.Api.Shared.Time;
 using Microsoft.EntityFrameworkCore;
 namespace CarRental.Api.Modules.Booking.Application;
-public sealed record CancelBookingRequest(string? Reason, long? AcceptedFeeAmount, int EstimatePolicyVersion, bool AcknowledgeProvisional);
+public sealed record CancelBookingRequest(string? Reason, long? AcceptedFeeAmount, string EstimatePolicyVersion, bool AcknowledgeProvisional);
 public sealed class BookingCancellationService(AppDbContext db, IServiceProvider services, BookingLifecycleStore store, IUnitOfWork uow, IClock clock)
 {
     private T Require<T>() where T : class => services.GetService<T>() ?? throw new BookingRequestException("DEPENDENCY_UNAVAILABLE", 503);

@@ -44,9 +44,9 @@ public sealed class RentalBookingConfiguration : IEntityTypeConfiguration<Rental
         e.Property(x => x.OwnerRentalEntitlement).HasColumnName("owner_rental_entitlement");
         e.Property(x => x.StateVersion).HasColumnName("state_version");
         e.Property(x => x.Currency).HasColumnName("currency").HasColumnType("varchar(3)").IsRequired();
-        e.Property(x => x.BillingPolicyVersion).HasColumnName("billing_policy_version");
-        e.Property(x => x.CancellationPolicyVersion).HasColumnName("cancellation_policy_version");
-        e.Property(x => x.CollateralPolicyVersion).HasColumnName("collateral_policy_version");
+        e.Property(x => x.BillingPolicyVersion).HasColumnName("billing_policy_version").HasColumnType("varchar(32)").HasMaxLength(32).IsRequired();
+        e.Property(x => x.CancellationPolicyVersion).HasColumnName("cancellation_policy_version").HasColumnType("varchar(32)").HasMaxLength(32).IsRequired();
+        e.Property(x => x.CollateralPolicyVersion).HasColumnName("collateral_policy_version").HasColumnType("varchar(32)").HasMaxLength(32).IsRequired();
         e.Property(x => x.PromotionId).HasColumnName("promotion_id");
         e.Property(x => x.PromotionVersion).HasColumnName("promotion_version");
         e.Property(x => x.PromotionCode).HasColumnName("promotion_code").HasMaxLength(32);

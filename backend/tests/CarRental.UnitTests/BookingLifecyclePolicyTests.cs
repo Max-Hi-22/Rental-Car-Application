@@ -10,7 +10,7 @@ public sealed class BookingLifecyclePolicyTests
     private static RentalBooking Booking(BookingStatus status = BookingStatus.Accepted) => new()
     { Id = Guid.NewGuid(), RenterId = Guid.NewGuid(), OwnerId = Guid.NewGuid(), BookingStatus = status,
       ScheduledStartAt = Now.AddHours(3), ScheduledEndAt = Now.AddHours(5), AcceptedAt = Now.AddMinutes(-30),
-      HoldExpiresAt = Now.AddMinutes(30), ResponseDeadlineAt = Now.AddMinutes(10), AdvancePaymentAmount = 400000, CancellationPolicyVersion = 1 };
+      HoldExpiresAt = Now.AddMinutes(30), ResponseDeadlineAt = Now.AddMinutes(10), AdvancePaymentAmount = 400000, CancellationPolicyVersion = "CANCEL_V1" };
     private static VerifiedPaymentEventDto Payment(RentalBooking b, int paidMinutes = 0, long amount = 400000) =>
         new(Guid.NewGuid(), b.Id, Guid.NewGuid(), "verified", amount, Now.AddMinutes(paidMinutes), Now.AddMinutes(15), Now.AddMinutes(35));
     [Fact] public void VerifiedOnTimeCanApply() { var b = Booking(); Assert.Equal(PaymentApplicationDecision.Apply, BookingLifecyclePolicy.DecideAdvance(b, Payment(b), Now.AddMinutes(35), false, true, null)); }
@@ -34,6 +34,6 @@ public sealed class BookingLifecyclePolicyTests
     [Fact] public void OwnerCannotCancelPending() { var b = Booking(BookingStatus.Pending); Assert.Throws<BookingRequestException>(() => BookingLifecyclePolicy.CancellationReason(b, b.OwnerId, Now)); }
     [Fact] public void RenterCanCancelPending() { var b = Booking(BookingStatus.Pending); Assert.Equal(CancellationReasonCode.RenterRequest, BookingLifecyclePolicy.CancellationReason(b, b.RenterId, Now)); }
     [Fact] public void ExactTripStartRejectsOrdinaryCancel() { var b = Booking(); Assert.Throws<BookingRequestException>(() => BookingLifecyclePolicy.CancellationReason(b, b.RenterId, b.ScheduledStartAt)); }
-    [Fact] public void CancellationRateIsPassedThroughNotCalculated() { var b = Booking(); var estimate = new CancellationEstimateDto(b.Id,true,null,1,1234,400000,12345,387655,false,Now); Assert.True(BookingLifecyclePolicy.MatchesEstimate(b,estimate,1,12345,false)); Assert.False(BookingLifecyclePolicy.MatchesEstimate(b,estimate,1,0,false)); }
-    [Fact] public void ProvisionalRequiresAcknowledgement() { var b = Booking(); var estimate = new CancellationEstimateDto(b.Id,true,null,1,0,0,0,0,true,Now); Assert.False(BookingLifecyclePolicy.MatchesEstimate(b,estimate,1,0,false)); Assert.True(BookingLifecyclePolicy.MatchesEstimate(b,estimate,1,0,true)); }
+    [Fact] public void CancellationRateIsPassedThroughNotCalculated() { var b = Booking(); var estimate = new CancellationEstimateDto(b.Id,true,null,"CANCEL_V1",1234,400000,12345,387655,false,Now); Assert.True(BookingLifecyclePolicy.MatchesEstimate(b,estimate,"CANCEL_V1",12345,false)); Assert.False(BookingLifecyclePolicy.MatchesEstimate(b,estimate,"CANCEL_V1",0,false)); }
+    [Fact] public void ProvisionalRequiresAcknowledgement() { var b = Booking(); var estimate = new CancellationEstimateDto(b.Id,true,null,"CANCEL_V1",0,0,0,0,true,Now); Assert.False(BookingLifecyclePolicy.MatchesEstimate(b,estimate,"CANCEL_V1",0,false)); Assert.True(BookingLifecyclePolicy.MatchesEstimate(b,estimate,"CANCEL_V1",0,true)); }
 }

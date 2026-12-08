@@ -30,7 +30,7 @@ public sealed class BookingPaymentDispatchTests
     {
         var payment = new RecordingPayment();
         var data = new BookingCancellationInstructionDto(BookingId, Guid.NewGuid(), Guid.NewGuid(),
-            Enum.GetValues<CancellationReasonCode>()[0], DateTimeOffset.UtcNow, 7, 1234, BookingStatus.Confirmed, 3);
+            Enum.GetValues<CancellationReasonCode>()[0], DateTimeOffset.UtcNow, "CANCEL_V7", 1234, BookingStatus.Confirmed, 3);
         Assert.True(await new BookingPaymentEventDispatcher(payment).DispatchAsync(Event("BOOKING_CANCELLED", data), CancellationToken.None));
         Assert.Equal(data, payment.Instruction);
     }

@@ -9,7 +9,7 @@ public sealed class BookingCancellation
     public string Reason { get; init; } = "";
     public BookingStatus PreviousStatus { get; init; }
     public DateTimeOffset CancelledAt { get; init; }
-    public int PolicyVersion { get; init; }
+    public string PolicyVersion { get; init; } = string.Empty;
     public int FeeRateBps { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
 }

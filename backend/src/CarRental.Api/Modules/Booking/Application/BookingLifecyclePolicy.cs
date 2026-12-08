@@ -40,7 +40,7 @@ public static class BookingLifecyclePolicy
     public static PromotionReleaseReason? CancellationRelease(RentalBooking b, CancellationReasonCode reason) =>
         b.PromotionId is null ? null : b.ConfirmedAt is null ? PromotionReleaseReason.PreConfirmCancelled :
         reason == CancellationReasonCode.OwnerRequest ? PromotionReleaseReason.OwnerFault : null;
-    public static bool MatchesEstimate(RentalBooking b, CancellationEstimateDto estimate, int policy, long? fee, bool provisional) =>
+    public static bool MatchesEstimate(RentalBooking b, CancellationEstimateDto estimate, string policy, long? fee, bool provisional) =>
         estimate.BookingId == b.Id && estimate.CanCancel && policy == b.CancellationPolicyVersion &&
         estimate.CancellationPolicyVersion == policy && estimate.FeeRateBps is >= 0 and <= 10000 &&
         (fee == estimate.CancellationFeeAmount || (fee is null && estimate.CancellationFeeAmount == 0)) && (!estimate.IsProvisional || provisional);
