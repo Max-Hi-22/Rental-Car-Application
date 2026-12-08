@@ -1,0 +1,42 @@
+name: Build and test
+on:
+  push:
+    branches: [main, dev, 'feature/**', 'chore/**']
+  pull_request:
+    branches: [main, dev]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      # Placeholder for the HTTP smoke test. No real database is contacted.
+      ConnectionStrings__CarRentalDb: 'Server=localhost;Database=CarRentalCiUnused;Trusted_Connection=True;TrustServerCertificate=True;'
+      ASPNETCORE_ENVIRONMENT: Development
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+      - run: dotnet restore CarRental.sln
+      - run: dotnet build CarRental.sln --configuration Release --no-restore
+      - run: dotnet test CarRental.sln --configuration Release --no-build
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test
+      - run: npm run build
