@@ -5,13 +5,7 @@ import { formatDateTime, formatMoney } from '../../../shared/utils/format'
 import type { CancellationEstimateDto } from '../../../shared/types/contracts'
 import { bookingApi } from '../api/bookingApi'
 import { ErrorNotice, Status } from '../components/bookingUi'
-import {
-  button,
-  secondary,
-  panel,
-  field,
-  errorText,
-  statusText,
+import {button, secondary, panel, field, errorText, statusText,
 } from '../components/bookingHelpers'
 import { useLoad } from '../components/useBookingLoad'
 import { QuoteAmounts } from './BookingCheckoutPage'
