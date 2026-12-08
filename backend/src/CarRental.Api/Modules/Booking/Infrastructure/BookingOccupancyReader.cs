@@ -23,14 +23,14 @@ public sealed class BookingOccupancyReader(AppDbContext db, IServiceProvider ser
                           where b.VehicleIdentityId == vehicle.VehicleIdentityId &&
                               (excludeBookingId == null || b.Id != excludeBookingId.Value) &&
                               r.ReservationStatus != ReservationStatus.Released && r.StartAt < endAt &&
-                              (r.BlockedUntilAt > startAt || b.BookingStatus == BookingStatus.InProgress || b.BookingStatus == BookingStatus.Confirmed || b.BookingStatus == BookingStatus.Accepted)
-                          select new { r.StartAt, r.BlockedUntilAt, r.ScheduledEndAt, b.BookingStatus }).ToListAsync(ct);
+                              (r.BlockedUntilAt > startAt || b.BookingStatus == BookingStatus.InProgress || b.BookingStatus == BookingStatus.Confirmed || b.BookingStatus == BookingStatus.Accepted || db.Set<BookingException>().Any(e => e.BookingId == b.Id && e.ExceptionStatus == BookingExceptionStatus.Open && e.IsBlocking))
+                          select new { r.StartAt, r.BlockedUntilAt, r.ScheduledEndAt, b.BookingStatus, Blocking = db.Set<BookingException>().Any(e => e.BookingId == b.Id && e.ExceptionStatus == BookingExceptionStatus.Open && e.IsBlocking) }).ToListAsync(ct);
         var now = clock.UtcNow;
         var intervals = new List<OccupancyIntervalDto>();
         foreach (var r in rows)
         {
             // Never infer safe return/expiry solely from a timestamp. Later lifecycle/exception handlers release the block.
-            var until = r.ScheduledEndAt <= now && r.BookingStatus is BookingStatus.InProgress or BookingStatus.Confirmed or BookingStatus.Accepted
+            var until = r.Blocking || (r.ScheduledEndAt <= now && r.BookingStatus is BookingStatus.InProgress or BookingStatus.Confirmed or BookingStatus.Accepted)
                 ? DateTimeOffset.MaxValue : r.BlockedUntilAt;
             if (BookingRules.Overlaps(startAt, endAt, r.StartAt, until))
                 intervals.Add(new(r.StartAt, until, "RESERVED"));

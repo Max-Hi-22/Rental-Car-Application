@@ -59,14 +59,14 @@ public sealed class BookingReadService(AppDbContext db, IServiceProvider service
         return result;
     }
 
-    private static BookingSummaryDto Summary(RentalBooking b, Guid actorId, bool admin, PaymentSummaryDto payment)
+    private static BookingSummaryDto Summary(RentalBooking b, Guid actorId, bool admin, PaymentSummaryDto payment, bool blocking)
     {
         var v = BookingReadPolicy.ProjectVehicle(b, false);
-        // Exception storage is introduced in the later exception batch; no exception actions exposed yet.
+        // Blocking state is read from persisted exception cases.
         return new(b.Id, b.VehicleId, admin || b.RenterId == actorId ? b.RenterId : null,
             admin || b.OwnerId == actorId ? b.OwnerId : null, $"{v.Brand} {v.Model}".Trim(), b.ScheduledStartAt,
             b.ScheduledEndAt, b.BookingStatus, payment.PaymentStatus, b.TotalRentalFee, b.Currency, b.ResponseDeadlineAt,
-            b.HoldExpiresAt, false, b.CreatedAt, Convert.ToBase64String(b.Version));
+            b.HoldExpiresAt, blocking, b.CreatedAt, Convert.ToBase64String(b.Version));
     }
 
     public async Task<PagedDto<BookingSummaryDto>> ListAsync(Guid actorId, bool ownerView, Guid? vehicleId, BookingStatus? status,
@@ -94,7 +94,9 @@ public sealed class BookingReadService(AppDbContext db, IServiceProvider service
         var items = new List<BookingSummaryDto>(rows.Count);
         // Existing Payment contract exposes a single-booking read only. Bounded, sequential calls;
         // do not run parallel operations on the same scoped DbContext.
-        foreach (var row in rows) items.Add(Summary(row, actorId, false, await PaymentAsync(row.Id, ct)));
+        var ids = rows.Select(x => x.Id).ToArray();
+        var blocked = await db.Set<BookingException>().AsNoTracking().Where(x => ids.Contains(x.BookingId) && x.ExceptionStatus == BookingExceptionStatus.Open && x.IsBlocking).Select(x => x.BookingId).ToListAsync(ct);
+        foreach (var row in rows) items.Add(Summary(row, actorId, false, await PaymentAsync(row.Id, ct), blocked.Contains(row.Id)));
         return new(items, page, pageSize, count, (int)Math.Ceiling(count / (double)pageSize));
     }
 
@@ -103,7 +105,8 @@ public sealed class BookingReadService(AppDbContext db, IServiceProvider service
         var b = await db.Set<RentalBooking>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == bookingId, ct);
         if (b is null || !BookingReadPolicy.CanView(b, actorId, admin)) throw new BookingRequestException("BOOKING_NOT_FOUND", 404);
         var payment = await PaymentAsync(bookingId, ct);
-        var s = Summary(b, actorId, admin, payment);
+        var blocking = await db.Set<BookingException>().AnyAsync(x => x.BookingId == b.Id && x.ExceptionStatus == BookingExceptionStatus.Open && x.IsBlocking, ct);
+        var s = Summary(b, actorId, admin, payment, blocking);
         // Historical amounts come from the immutable Booking snapshot. Only missing quote metadata
         // is retrieved from the original Payment quote, not a new quote or the current rate.
         var original = await Require<IPaymentQuoteService>().GetQuoteAsync(b.QuoteId, ct);
@@ -132,7 +135,8 @@ public sealed class BookingReadService(AppDbContext db, IServiceProvider service
         var actions = new List<string>();
         if (effectiveOwner && actorId == b.OwnerId && b.BookingStatus == BookingStatus.Pending && BookingRules.CanRespond(clock.UtcNow, b.ResponseDeadlineAt))
         { actions.Add("ACCEPT"); actions.Add("REJECT"); }
-        // Only expose actions actually implemented by this booking batch. Payment/cancel/review follow later.
+        if (!blocking && (actorId == b.RenterId || actorId == b.OwnerId) && BookingRules.CanCancelNormally(b.BookingStatus, actorId == b.RenterId, clock.UtcNow, b.ScheduledStartAt)) actions.Add("CANCEL");
+        // Payment sessions and review actions are owned by their respective services.
         return new(s.BookingId, s.VehicleId, s.RenterId, s.OwnerId, s.VehicleName, s.ScheduledStartAt, s.ScheduledEndAt,
             s.BookingStatus, s.PaymentStatus, s.TotalRentalFee, s.Currency, s.ResponseDeadlineAt, s.HoldExpiresAt,
             s.HasBlockingException, s.CreatedAt, s.Version, price, BookingReadPolicy.ProjectVehicle(b, showPickup),

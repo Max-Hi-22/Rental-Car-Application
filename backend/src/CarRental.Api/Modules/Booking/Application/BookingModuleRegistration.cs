@@ -12,6 +12,12 @@ public static class BookingModuleRegistration
         services.AddScoped<BookingRequestService>();
         services.AddScoped<BookingOwnerService>();
         services.AddScoped<BookingReadService>();
+        services.AddScoped<BookingLifecycleStore>();
+        services.AddScoped<IBookingPaymentReader, BookingPaymentReader>();
+        services.AddScoped<IBookingPaymentEventHandler, BookingAdvanceHandler>();
+        services.AddScoped<BookingCancellationService>();
+        services.AddScoped<BookingScheduledLifecycle>();
+        services.AddHostedService<BookingLifecycleWorker>();
         return services;
     }
 }
