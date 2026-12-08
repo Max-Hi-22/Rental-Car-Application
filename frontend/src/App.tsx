@@ -1,21 +1,21 @@
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { PublicLayout } from './app/PublicLayout'
+import { HomePage } from './features/vehicle/pages/HomePage'
+import { PendingFeaturePage } from './shared/components/PendingFeaturePage'
 
 function App() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100">
-      <div className="rounded-2xl bg-white p-10 text-center shadow-lg">
-        <h1 className="text-4xl font-bold text-blue-600">
-          Car Rental Application
-        </h1>
-
-        <p className="mt-4 text-slate-500">
-          Project Foundation
-        </p>
-
-        <p className="mt-6 font-medium text-green-600">
-          Frontend is running successfully!
-        </p>
-      </div>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route element={<PublicLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="vehicles" element={<PendingFeaturePage title="Tìm xe" />} />
+          <Route path="login" element={<PendingFeaturePage title="Đăng nhập" />} />
+          <Route path="register" element={<PendingFeaturePage title="Đăng ký" />} />
+          <Route path="*" element={<PendingFeaturePage title="Không tìm thấy trang" />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
   )
 }
 
