@@ -162,9 +162,9 @@ export interface RentalQuoteDto {
   promotionVersion: number | null
   fundingSource: FundingSource | null
   expiresAt: string
-  billingPolicyVersion: number
-  cancellationPolicyVersion: number
-  collateralPolicyVersion: number
+  billingPolicyVersion: string
+  cancellationPolicyVersion: string
+  collateralPolicyVersion: string
   collateralRequiredAmount: number
   allowedCollateralTypes: CollateralType[]
 }
@@ -230,7 +230,7 @@ export interface CancellationEstimateDto {
   bookingId: string
   canCancel: boolean
   reasonCode: string | null
-  cancellationPolicyVersion: number
+  cancellationPolicyVersion: string
   feeRateBps: number
   eligibleAdvanceAmount: number
   cancellationFeeAmount: number
