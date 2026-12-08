@@ -70,13 +70,16 @@ public sealed class BookingReadService(AppDbContext db, IServiceProvider service
     }
 
     public async Task<PagedDto<BookingSummaryDto>> ListAsync(Guid actorId, bool ownerView, Guid? vehicleId, BookingStatus? status,
-        DateTimeOffset? fromDate, DateTimeOffset? toDate, string? q, int page, int pageSize, CancellationToken ct)
+        DateTimeOffset? fromDate, DateTimeOffset? toDate, string? q, int page, int pageSize, CancellationToken ct, bool adminView = false, Guid? ownerId = null, Guid? renterId = null)
     {
         if (actorId == Guid.Empty || page < 1 || page > 1_000_000 || pageSize < 1 || pageSize > 50 ||
             (fromDate.HasValue && toDate.HasValue && fromDate.Value >= toDate.Value) ||
             (status.HasValue && !Enum.IsDefined(status.Value)))
             throw new BookingRequestException("INVALID_BOOKING_FILTER", 400);
-        var query = db.Set<RentalBooking>().AsNoTracking().Where(x => ownerView ? x.OwnerId == actorId : x.RenterId == actorId);
+        var query = db.Set<RentalBooking>().AsNoTracking().AsQueryable();
+        if (!adminView) query = query.Where(x => ownerView ? x.OwnerId == actorId : x.RenterId == actorId);
+        if (adminView && ownerId.HasValue) query = query.Where(x => x.OwnerId == ownerId.Value);
+        if (adminView && renterId.HasValue) query = query.Where(x => x.RenterId == renterId.Value);
         if (vehicleId.HasValue) query = query.Where(x => x.VehicleId == vehicleId.Value);
         if (status.HasValue) query = query.Where(x => x.BookingStatus == status.Value);
         if (fromDate.HasValue) query = query.Where(x => x.ScheduledStartAt >= fromDate.Value);
@@ -96,7 +99,7 @@ public sealed class BookingReadService(AppDbContext db, IServiceProvider service
         // do not run parallel operations on the same scoped DbContext.
         var ids = rows.Select(x => x.Id).ToArray();
         var blocked = await db.Set<BookingException>().AsNoTracking().Where(x => ids.Contains(x.BookingId) && x.ExceptionStatus == BookingExceptionStatus.Open && x.IsBlocking).Select(x => x.BookingId).ToListAsync(ct);
-        foreach (var row in rows) items.Add(Summary(row, actorId, false, await PaymentAsync(row.Id, ct), blocked.Contains(row.Id)));
+        foreach (var row in rows) items.Add(Summary(row, actorId, adminView, await PaymentAsync(row.Id, ct), blocked.Contains(row.Id)));
         return new(items, page, pageSize, count, (int)Math.Ceiling(count / (double)pageSize));
     }
 
@@ -136,7 +139,37 @@ public sealed class BookingReadService(AppDbContext db, IServiceProvider service
         if (effectiveOwner && actorId == b.OwnerId && b.BookingStatus == BookingStatus.Pending && BookingRules.CanRespond(clock.UtcNow, b.ResponseDeadlineAt))
         { actions.Add("ACCEPT"); actions.Add("REJECT"); }
         if (!blocking && (actorId == b.RenterId || actorId == b.OwnerId) && BookingRules.CanCancelNormally(b.BookingStatus, actorId == b.RenterId, clock.UtcNow, b.ScheduledStartAt)) actions.Add("CANCEL");
-        // Payment sessions and review actions are owned by their respective services.
+        // Server advertises available actions; the target service still revalidates every write.
+        var isRenter = actorId == b.RenterId;
+        var isOwner = actorId == b.OwnerId && effectiveOwner;
+        if ((isRenter || isOwner) && ExceptionPolicy.CanReport(b.BookingStatus, b.CompletedAt, clock.UtcNow))
+        {
+            actions.Add("REPORT_EXCEPTION");
+            if (await db.Set<BookingException>().AnyAsync(x => x.BookingId == b.Id && x.ExceptionStatus == BookingExceptionStatus.Open, ct)) actions.Add("APPEND_EXCEPTION_REPORT");
+        }
+        var review = await db.Set<VehicleReview>().AsNoTracking().SingleOrDefaultAsync(x => x.BookingId == b.Id, ct);
+        var reviewEligible = ReviewPolicy.Eligible(b.BookingStatus, blocking);
+        if (isRenter)
+        {
+            if (review is null && reviewEligible) actions.Add("SUBMIT_REVIEW");
+            if (review is { DeletedAt: null })
+            {
+                actions.Add("DELETE_REVIEW");
+                if (reviewEligible) actions.Add("UPDATE_REVIEW");
+            }
+            if (payment.PaymentEligible && payment.EligiblePaymentKinds.Contains(PaymentKind.Advance)) actions.Add("PAY_ADVANCE");
+            if (payment.PaymentEligible && payment.EligiblePaymentKinds.Contains(PaymentKind.Remaining)) actions.Add("PAY_REMAINING");
+        }
+        if (isOwner && review is not null)
+        {
+            var reply = await db.Set<VehicleReviewReply>().AsNoTracking().SingleOrDefaultAsync(x => x.ReviewId == review.Id, ct);
+            if (reply is { DeletedAt: null }) actions.Add("DELETE_REVIEW_REPLY");
+            if (reviewEligible && review.DeletedAt is null && review.ModerationStatus == ReviewModerationStatus.Visible)
+            {
+                if (reply is null) actions.Add("SUBMIT_REVIEW_REPLY");
+                else if (reply.DeletedAt is null) actions.Add("UPDATE_REVIEW_REPLY");
+            }
+        }
         return new(s.BookingId, s.VehicleId, s.RenterId, s.OwnerId, s.VehicleName, s.ScheduledStartAt, s.ScheduledEndAt,
             s.BookingStatus, s.PaymentStatus, s.TotalRentalFee, s.Currency, s.ResponseDeadlineAt, s.HoldExpiresAt,
             s.HasBlockingException, s.CreatedAt, s.Version, price, BookingReadPolicy.ProjectVehicle(b, showPickup),
