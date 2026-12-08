@@ -18,6 +18,13 @@ public static class BookingModuleRegistration
         services.AddScoped<BookingCancellationService>();
         services.AddScoped<BookingScheduledLifecycle>();
         services.AddHostedService<BookingLifecycleWorker>();
+        services.AddScoped<BookingReviewService>();
+        services.AddScoped<IReviewSummaryReader>(sp => sp.GetRequiredService<BookingReviewService>());
+        services.AddScoped<BookingExceptionService>();
+        services.AddScoped<CarRental.Api.Modules.Promotion.Application.Redemption.PromotionRedemptionService>();
+        services.AddScoped<IPromotionValidationService>(sp => sp.GetRequiredService<CarRental.Api.Modules.Promotion.Application.Redemption.PromotionRedemptionService>());
+        services.AddScoped<IPromotionRedemptionService>(sp => sp.GetRequiredService<CarRental.Api.Modules.Promotion.Application.Redemption.PromotionRedemptionService>());
+        services.AddHostedService<BookingNotificationWorker>();
         return services;
     }
 }
