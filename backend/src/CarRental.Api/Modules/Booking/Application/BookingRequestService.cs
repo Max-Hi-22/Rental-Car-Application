@@ -119,6 +119,8 @@ public sealed class BookingRequestService(AppDbContext db, IServiceProvider serv
                     newStatus = "PENDING", version = booking.StateVersion, reasonCode = "BOOKING_SUBMITTED" }) });
             db.ScheduledJobs.Add(new ScheduledJob { JobType = "BOOKING_PENDING_EXPIRY", EntityId = booking.Id,
                 JobKey = $"booking:pending-expiry:{booking.Id:D}", DueAt = booking.ResponseDeadlineAt, Status = "PENDING" });
+            db.ScheduledJobs.Add(new ScheduledJob { JobType = "BOOKING_RESPONSE_REMINDER", EntityId = booking.Id,
+                JobKey = $"booking:response-reminder:{booking.Id:D}", DueAt = BookingReminderPolicy.DueAt(booking.ResponseDeadlineAt, TimeSpan.FromHours(1), booking.CreatedAt), Status = "PENDING" });
             db.IdempotencyKeys.Add(new IdempotencyKey { AccountId = renterId, Operation = Operation, Key = key,
                 RequestHash = hash, ResultStatus = 201, ResourceId = booking.Id, CreatedAt = booking.CreatedAt,
                 ExpiresAt = booking.CreatedAt.AddDays(7) });

@@ -25,7 +25,13 @@ public sealed class BookingsController(BookingRequestService requests, BookingRe
         => BookingHttp.Execute(this, ActorId, async () =>
         {
             var result = await requests.SubmitAsync(ActorId, request, key, ct);
-            return await Detail(result.BookingId, ct);
+            // The command has already committed. A detail read failure must not be interpreted
+            // as a rejected submission; the client must retry with the same idempotency key.
+            try { return await Detail(result.BookingId, ct); }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                throw new BookingRequestException("BOOKING_COMMITTED_DETAIL_UNAVAILABLE", 503);
+            }
         }, 201);
 
     [HttpGet("my")]

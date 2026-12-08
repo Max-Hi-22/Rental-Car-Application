@@ -81,6 +81,8 @@ public sealed class BookingOwnerService(AppDbContext db, IServiceProvider servic
                 booking.HoldExpiresAt = hold.HoldExpiresAt;
                 db.ScheduledJobs.Add(new ScheduledJob { JobType = "BOOKING_HOLD_EXPIRY", EntityId = booking.Id,
                     JobKey = $"booking:hold-expiry:{booking.Id:D}", DueAt = hold.HoldExpiresAt!.Value, Status = "PENDING" });
+                db.ScheduledJobs.Add(new ScheduledJob { JobType = "BOOKING_PAYMENT_REMINDER", EntityId = booking.Id,
+                    JobKey = $"booking:payment-reminder:{booking.Id:D}", DueAt = BookingReminderPolicy.DueAt(hold.HoldExpiresAt.Value, TimeSpan.FromMinutes(15), clock.UtcNow), Status = "PENDING" });
             }
             else
             {

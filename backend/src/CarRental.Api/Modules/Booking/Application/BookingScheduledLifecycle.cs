@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CarRental.Api.Modules.Booking.Application;
 public sealed class BookingScheduledLifecycle(AppDbContext db, IServiceProvider services, BookingLifecycleStore store, IUnitOfWork uow, IClock clock)
 {
-    public static readonly string[] JobTypes = ["BOOKING_PENDING_EXPIRY", "BOOKING_HOLD_EXPIRY", "BOOKING_START", "BOOKING_END", "BOOKING_BUFFER_RELEASE"];
+    public static readonly string[] JobTypes = ["BOOKING_PENDING_EXPIRY", "BOOKING_HOLD_EXPIRY", "BOOKING_START", "BOOKING_END", "BOOKING_BUFFER_RELEASE", "BOOKING_RESPONSE_REMINDER", "BOOKING_PAYMENT_REMINDER", "BOOKING_PICKUP_REMINDER", "BOOKING_RETURN_REMINDER"];
     private T Require<T>() where T : class => services.GetService<T>() ?? throw new BookingRequestException("DEPENDENCY_UNAVAILABLE", 503);
     // Explicit opt-in worker claims rowversion leases, and this method rechecks the lease under vehicle/booking locks.
     public async Task ProcessAsync(Guid jobId, DateTimeOffset lease, CancellationToken ct)
@@ -60,26 +60,44 @@ public sealed class BookingScheduledLifecycle(AppDbContext db, IServiceProvider 
                         done = true;
                     }
                     break;
+                case "BOOKING_RESPONSE_REMINDER":
+                case "BOOKING_PAYMENT_REMINDER":
+                case "BOOKING_PICKUP_REMINDER":
+                case "BOOKING_RETURN_REMINDER":
+                    if (BookingReminderPolicy.ShouldNotify(job.JobType, b, now))
+                        store.Event(b.Id, job.JobType, new { bookingId = b.Id }, now);
+                    done = true;
+                    break;
                 case "BOOKING_START":
                     if (b.BookingStatus != BookingStatus.Confirmed) { done = true; break; }
                     if (now < b.ScheduledStartAt || await store.BlockedAsync(b.Id, token)) break;
                     await store.LockIdsAsync("payment", [b.Id], token);
-                    var payment = await Require<IPaymentBookingService>().GetPaymentSummaryAsync(b.Id, token);
-                    var vehicle = Require<IVehicleBookingReader>();
-                    var info = await vehicle.GetVehicleBookingInfoAsync(b.VehicleId, token);
-                    var accounts = Require<IAccountEligibilityService>();
-                    if (payment.BookingId != b.Id || payment.AppliedAdvanceAmount != b.AdvancePaymentAmount ||
-                        info.VehicleIdentityId != b.VehicleIdentityId || info.OwnerId != b.OwnerId ||
-                        !(await accounts.GetOwnerEligibilityAsync(b.OwnerId, token)).IsEligible ||
-                        !(await accounts.GetRentalEligibilityAsync(b.RenterId, WireEnum<VehicleType>.Format(info.VehicleType), b.ScheduledEndAt, token)).IsEligible)
+                    try
                     {
-                        await store.OpenSystemCaseAsync(b, ExceptionType.EligibilityFailed, "Automatic start blocked: advance or participant eligibility failed.", now, token); break;
+                        var payment = await Require<IPaymentBookingService>().GetPaymentSummaryAsync(b.Id, token);
+                        var vehicle = Require<IVehicleBookingReader>();
+                        var info = await vehicle.GetVehicleBookingInfoAsync(b.VehicleId, token);
+                        var accounts = Require<IAccountEligibilityService>();
+                        if (payment.BookingId != b.Id || payment.AppliedAdvanceAmount != b.AdvancePaymentAmount ||
+                            info.VehicleIdentityId != b.VehicleIdentityId || info.OwnerId != b.OwnerId ||
+                            !(await accounts.GetOwnerEligibilityAsync(b.OwnerId, token)).IsEligible ||
+                            !(await accounts.GetRentalEligibilityAsync(b.RenterId, WireEnum<VehicleType>.Format(info.VehicleType), b.ScheduledEndAt, token)).IsEligible)
+                        {
+                            await store.OpenSystemCaseAsync(b, ExceptionType.EligibilityFailed, "Automatic start blocked: advance or participant eligibility failed.", now, token); break;
+                        }
+                        if (!(await vehicle.CheckVehicleEligibilityAsync(b.VehicleId, b.ScheduledStartAt, b.ScheduledEndAt, true, token)).IsEligible ||
+                            !(await Require<IBookingOccupancyReader>().CheckConflictAsync(b.VehicleId, b.ScheduledStartAt, b.ScheduledEndAt, b.Id, token)).IsAvailable ||
+                            (await store.ReservationAsync(b.Id, token))?.ReservationStatus != ReservationStatus.Reserved)
+                        {
+                            await store.OpenSystemCaseAsync(b, ExceptionType.VehicleUnavailable, "Automatic start blocked: vehicle or reservation unavailable.", now, token); break;
+                        }
                     }
-                    if (!(await vehicle.CheckVehicleEligibilityAsync(b.VehicleId, b.ScheduledStartAt, b.ScheduledEndAt, true, token)).IsEligible ||
-                        !(await Require<IBookingOccupancyReader>().CheckConflictAsync(b.VehicleId, b.ScheduledStartAt, b.ScheduledEndAt, b.Id, token)).IsAvailable ||
-                        (await store.ReservationAsync(b.Id, token))?.ReservationStatus != ReservationStatus.Reserved)
+                    catch (Exception ex) when (!token.IsCancellationRequested &&
+                        (ex is BookingRequestException or HttpRequestException or TimeoutException or OperationCanceledException))
                     {
-                        await store.OpenSystemCaseAsync(b, ExceptionType.VehicleUnavailable, "Automatic start blocked: vehicle or reservation unavailable.", now, token); break;
+                        await store.OpenSystemCaseAsync(b, ExceptionType.EligibilityFailed,
+                            "Automatic start blocked: eligibility could not be verified.", now, token);
+                        break;
                     }
                     b.StartedAt = b.ScheduledStartAt;
                     store.Transition(b, BookingStatus.InProgress, TransitionSource.SystemSchedule, "SCHEDULED_START", b.ScheduledStartAt, now);
@@ -96,7 +114,8 @@ public sealed class BookingScheduledLifecycle(AppDbContext db, IServiceProvider 
                     break;
                 case "BOOKING_BUFFER_RELEASE":
                     if (b.BookingStatus is BookingStatus.Cancelled or BookingStatus.Expired or BookingStatus.Rejected) { done = true; break; }
-                    if (b.BookingStatus != BookingStatus.Completed || await store.BlockedAsync(b.Id, token)) break;
+                    if (b.BookingStatus != BookingStatus.Completed) break;
+                    if (await db.Set<VehicleSafetyBlock>().AnyAsync(x => x.BookingId == b.Id && x.ReleasedAt == null, token)) break;
                     var reservation = await store.ReservationAsync(b.Id, token);
                     if (reservation is not null && now < reservation.BlockedUntilAt) break;
                     BookingLifecycleStore.Release(reservation, now); done = true;

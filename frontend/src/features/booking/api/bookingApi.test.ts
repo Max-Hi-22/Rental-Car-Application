@@ -23,4 +23,8 @@ describe('Booking frontend helpers', () => {
     await bookingApi.respond('booking-1',true,'','accept-key')
     expect(request).toHaveBeenCalledWith('/owner/bookings/booking-1/accept',{method:'POST',headers:{'Idempotency-Key':'accept-key'}})
   })
+  it('releases a safety block with evidence timestamp without resolving the case', async () => {
+    await bookingApi.releaseSafetyBlock('case-1', 'Đã kiểm tra phương tiện', '2026-12-08T12:00:00Z')
+    expect(request).toHaveBeenCalledWith('/admin/booking-exceptions/case-1/release-safety-block', expect.objectContaining({ method:'POST', body:JSON.stringify({reason:'Đã kiểm tra phương tiện',knownSafeAt:'2026-12-08T12:00:00Z'}) }))
+  })
 })

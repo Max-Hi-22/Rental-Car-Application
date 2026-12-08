@@ -21,7 +21,7 @@ public sealed class BookingSqlIntegrationTests
     {
         using var db = Context("Server=localhost;Database=CarRentalTestUnused;Trusted_Connection=True;TrustServerCertificate=True;");
         var names = db.Model.GetEntityTypes().Select(e => e.GetTableName()).ToHashSet();
-        foreach (var name in new[] { "bookings", "booking_reservations", "booking_status_history", "booking_cancellations", "booking_exceptions", "exception_reports", "vehicle_reviews", "vehicle_review_replies", "review_history", "promotion_redemptions", "promotion_redemption_history" }) Assert.Contains(name, names);
+        foreach (var name in new[] { "bookings", "booking_reservations", "booking_status_history", "booking_cancellations", "booking_exceptions", "exception_reports", "vehicle_safety_blocks", "vehicle_reviews", "vehicle_review_replies", "review_history", "promotion_redemptions", "promotion_redemption_history" }) Assert.Contains(name, names);
     }
     [BookingSqlFact]
     public async Task SqlServer_ExclusiveLock_RejectsConcurrentHolder_AndReleasesOnRollback()

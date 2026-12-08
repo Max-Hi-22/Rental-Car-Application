@@ -19,7 +19,7 @@ export interface BookingDetailDto extends BookingSummaryDto {
 export interface BookingExceptionDto {
   exceptionId: string; bookingId: string; exceptionType: ExceptionType; exceptionStatus: BookingExceptionStatus
   isBlocking: boolean; openedAt: string; resolvedAt: string | null; resolution: ExceptionResolution | null
-  resolutionReason: string | null; version: string
+  resolutionReason: string | null; version: string; hasActiveSafetyBlock: boolean
   reports: { reportId: string; reporterId: string | null; exceptionType: ExceptionType; reason: string; createdAt: string }[]
 }
 export interface PrivateReplyDto { replyId: string; comment: string; moderationStatus: ReviewModerationStatus; deletedAt: string | null; version: string }

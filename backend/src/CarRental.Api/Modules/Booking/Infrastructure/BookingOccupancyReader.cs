@@ -22,29 +22,34 @@ public sealed class BookingOccupancyReader(AppDbContext db, IServiceProvider ser
                           join b in db.Set<RentalBooking>().AsNoTracking() on r.BookingId equals b.Id
                           where b.VehicleIdentityId == vehicle.VehicleIdentityId &&
                               (excludeBookingId == null || b.Id != excludeBookingId.Value) &&
-                              r.ReservationStatus != ReservationStatus.Released && r.StartAt < endAt &&
-                              (r.BlockedUntilAt > startAt || b.BookingStatus == BookingStatus.InProgress || b.BookingStatus == BookingStatus.Confirmed || b.BookingStatus == BookingStatus.Accepted || db.Set<BookingException>().Any(e => e.BookingId == b.Id && e.ExceptionStatus == BookingExceptionStatus.Open && e.IsBlocking))
-                          select new { r.StartAt, r.BlockedUntilAt, r.ScheduledEndAt, b.BookingStatus, Blocking = db.Set<BookingException>().Any(e => e.BookingId == b.Id && e.ExceptionStatus == BookingExceptionStatus.Open && e.IsBlocking) }).ToListAsync(ct);
-        var openCases = await (from e in db.Set<BookingException>().AsNoTracking()
-                               join b in db.Set<RentalBooking>().AsNoTracking() on e.BookingId equals b.Id
-                               where b.VehicleIdentityId == vehicle.VehicleIdentityId && (excludeBookingId == null || b.Id != excludeBookingId.Value)
-                                  && e.ExceptionStatus == BookingExceptionStatus.Open && e.IsBlocking
-                               select new { b.ScheduledStartAt, e.OpenedAt }).ToListAsync(ct);
+                              r.ReservationStatus != ReservationStatus.Released && r.StartAt < endAt
+                          select new { r.StartAt, r.BlockedUntilAt, r.ScheduledEndAt, b.BookingStatus,
+                              SafeRelease = db.Set<BookingException>().Any(c => c.BookingId == b.Id && c.ExceptionStatus == BookingExceptionStatus.Open && c.IsBlocking &&
+                                  db.Set<VehicleSafetyBlock>().Any(e => e.ExceptionId == c.Id && e.ReleasedAt != null) &&
+                                  !db.Set<VehicleSafetyBlock>().Any(o => o.BookingId == b.Id && o.ReleasedAt == null)) }).ToListAsync(ct);
+        var safetyCutoff = startAt < DateTimeOffset.MinValue + BookingRules.Buffer
+            ? DateTimeOffset.MinValue : startAt - BookingRules.Buffer;
+        var safety = await (from e in db.Set<VehicleSafetyBlock>().AsNoTracking()
+                            join b in db.Set<RentalBooking>().AsNoTracking() on e.BookingId equals b.Id
+                            where b.VehicleIdentityId == vehicle.VehicleIdentityId &&
+                                (excludeBookingId == null || b.Id != excludeBookingId.Value) && e.BlockedFromAt < endAt &&
+                                (e.KnownSafeAt == null || e.KnownSafeAt > safetyCutoff)
+                            select new { e.BlockedFromAt, e.KnownSafeAt }).ToListAsync(ct);
         var now = clock.UtcNow;
         var intervals = new List<OccupancyIntervalDto>();
         foreach (var r in rows)
         {
-            // Never infer safe return/expiry solely from a timestamp. Later lifecycle/exception handlers release the block.
-            var until = r.Blocking || (r.ScheduledEndAt <= now && r.BookingStatus is BookingStatus.InProgress or BookingStatus.Confirmed or BookingStatus.Accepted)
+            var until = !r.SafeRelease && r.ScheduledEndAt <= now &&
+                r.BookingStatus is (BookingStatus.InProgress or BookingStatus.Confirmed or BookingStatus.Accepted)
                 ? DateTimeOffset.MaxValue : r.BlockedUntilAt;
             if (BookingRules.Overlaps(startAt, endAt, r.StartAt, until))
                 intervals.Add(new(r.StartAt, until, "RESERVED"));
         }
-        foreach (var item in openCases)
+        foreach (var item in safety)
         {
-            var start = item.OpenedAt < item.ScheduledStartAt ? item.OpenedAt : item.ScheduledStartAt;
-            if (BookingRules.Overlaps(startAt, endAt, start, DateTimeOffset.MaxValue))
-                intervals.Add(new(start, DateTimeOffset.MaxValue, "SAFETY_BLOCK"));
+            var until = SafetyBlockPolicy.EffectiveEnd(item.KnownSafeAt);
+            if (BookingRules.Overlaps(startAt, endAt, item.BlockedFromAt, until))
+                intervals.Add(new(item.BlockedFromAt, until, "SAFETY_BLOCK"));
         }
         var blocks = await Vehicle.GetUnavailablePeriodsAsync(vehicleId, startAt, endAt, ct);
         intervals.AddRange(blocks.Where(x => BookingRules.Overlaps(startAt, endAt, x.StartAt, x.EndAt))

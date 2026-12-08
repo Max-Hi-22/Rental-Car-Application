@@ -70,6 +70,8 @@ public sealed class BookingAdvanceHandler(AppDbContext db, IServiceProvider serv
                         expired ? TransitionSource.SystemExpiry : TransitionSource.SystemPayment,
                         expired ? "RESPONSE_DEADLINE_PASSED" : "CONFLICTING_BOOKING_CONFIRMED", now, now);
                 }
+                store.Schedule(b.Id, "BOOKING_PICKUP_REMINDER", "pickup-reminder", BookingReminderPolicy.DueAt(b.ScheduledStartAt, TimeSpan.FromHours(1), now));
+                store.Schedule(b.Id, "BOOKING_RETURN_REMINDER", "return-reminder", BookingReminderPolicy.DueAt(b.ScheduledEndAt, TimeSpan.FromHours(1), now));
                 store.Schedule(b.Id, "BOOKING_START", "start", b.ScheduledStartAt);
                 store.Schedule(b.Id, "BOOKING_END", "end", b.ScheduledEndAt);
                 store.Schedule(b.Id, "BOOKING_BUFFER_RELEASE", "buffer-release", reservation.BlockedUntilAt);

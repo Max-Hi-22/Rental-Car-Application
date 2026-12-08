@@ -35,6 +35,7 @@ public sealed class BookingHttpTests : IClassFixture<WebApplicationFactory<Progr
     [InlineData("/api/v1/owner/bookings/" + Id + "/reject")]
     [InlineData("/api/v1/bookings/" + Id + "/cancel")]
     [InlineData("/api/v1/admin/booking-exceptions/" + Id + "/resolve")]
+    [InlineData("/api/v1/admin/booking-exceptions/" + Id + "/release-safety-block")]
     [InlineData("/api/v1/admin/reviews/" + Id + "/hide")]
     public async Task Anonymous_Write_ReturnsUnauthorized(string path)
     { using var response = await client.PostAsJsonAsync(path, new { }); Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode); }

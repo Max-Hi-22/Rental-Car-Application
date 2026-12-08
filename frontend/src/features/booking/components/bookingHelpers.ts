@@ -20,3 +20,15 @@ export function toVietnamUtc(value: string): string {
   if (!Number.isFinite(date.getTime()) || new Date(date.getTime()+7*3600000).toISOString().slice(0,16)!==value) throw new Error('Thời gian không hợp lệ.')
   return date.toISOString()
 }
+
+// Only known pre-commit business failures unlock checkout; network and post-commit detail failures do not.
+const rejectedSubmissionCodes = new Set([
+  'QUOTE_CHANGED_OR_EXPIRED', 'PROMOTION_QUOTE_CHANGED', 'PROMOTION_QUOTA_EXCEEDED',
+  'VEHICLE_UNAVAILABLE', 'VEHICLE_CHANGED', 'INVALID_RENTAL_PERIOD', 'BOOKING_DEADLINE_PASSED',
+  'INVALID_COLLATERAL', 'INVALID_BOOKING_REQUEST', 'SELF_RENTAL_NOT_ALLOWED', 'RENTER_NOT_ELIGIBLE',
+  'OWNER_NOT_ELIGIBLE',
+])
+export function canEditRejectedSubmission(error: unknown): boolean {
+  return error instanceof ApiClientError && [400, 403, 409].includes(error.status) &&
+    error.errors.length > 0 && error.errors.every(e => rejectedSubmissionCodes.has(e.code))
+}

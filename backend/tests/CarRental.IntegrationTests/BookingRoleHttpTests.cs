@@ -22,6 +22,7 @@ public sealed class BookingRoleHttpTests : IClassFixture<WebApplicationFactory<P
     [Theory]
     [InlineData("/api/v1/admin/bookings", false)]
     [InlineData("/api/v1/admin/booking-exceptions", false)]
+    [InlineData("/api/v1/admin/booking-exceptions/" + Id + "/release-safety-block", true)]
     [InlineData("/api/v1/admin/reviews", false)]
     [InlineData("/api/v1/owner/bookings/" + Id + "/accept", true)]
     public async Task RenterCannotAccessPrivilegedEndpoints(string path, bool post)

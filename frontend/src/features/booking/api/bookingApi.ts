@@ -30,6 +30,7 @@ export const bookingApi = {
   exceptions: (id: string, signal?: AbortSignal) => readData<BookingExceptionDto[]>(`${bookingPath(id)}/exceptions`, { signal }),
   report: (id: string, exceptionType: ExceptionType, reason: string, exceptionId?: string) => write<BookingExceptionDto>(`${bookingPath(id)}/exceptions${exceptionId ? `/${encodeURIComponent(exceptionId)}/reports` : ''}`, 'POST', { exceptionType, reason }),
   adminExceptions: (page: number, signal?: AbortSignal) => readData<PagedDto<BookingExceptionDto>>(`/admin/booking-exceptions${queryString({ page, pageSize: 20 })}`, { signal }),
+  releaseSafetyBlock: (id: string, reason: string, knownSafeAt: string) => write<BookingExceptionDto>(`/admin/booking-exceptions/${encodeURIComponent(id)}/release-safety-block`, 'POST', { reason, knownSafeAt }),
   resolve: (id: string, resolution: ExceptionResolution, resolutionReason: string, safeVehicleAvailable: boolean, knownTripEndAt: string | null, version: string) => write<BookingExceptionDto>(`/admin/booking-exceptions/${encodeURIComponent(id)}/resolve`, 'POST', { resolution, resolutionReason, safeVehicleAvailable, knownTripEndAt, version }),
   review: (id: string, signal?: AbortSignal) => readData<PrivateReviewDto>(`${bookingPath(id)}/review`, { signal }),
   saveReview: (id: string, rating: number, comment: string, version: string | null) => write<PrivateReviewDto>(`${bookingPath(id)}/review`, version ? 'PATCH' : 'POST', { rating, comment, version }),
