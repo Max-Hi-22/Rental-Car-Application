@@ -5,13 +5,20 @@ import { formatDateTime, formatMoney } from '../../../shared/utils/format'
 import type { CancellationEstimateDto } from '../../../shared/types/contracts'
 import { bookingApi } from '../api/bookingApi'
 import { ErrorNotice, Status } from '../components/bookingUi'
-import {button, secondary, panel, field, errorText, statusText,
+import {
+  button,
+  secondary,
+  panel,
+  field,
+  errorText,
+  statusText,
 } from '../components/bookingHelpers'
 import { useLoad } from '../components/useBookingLoad'
 import { QuoteAmounts } from './BookingCheckoutPage'
 import { BookingReviewPanel } from '../components/BookingReviewPanel'
 import { BookingExceptionPanel } from '../components/BookingExceptionPanel'
 import type { BookingDetailDto, BookingView } from '../types/bookingTypes'
+import { BookingPaymentPanel } from '../../payment/components/BookingPaymentPanel'
 
 export function BookingDetailPage({ view }: { view: BookingView }) {
   const { bookingId = '' } = useParams()
@@ -281,17 +288,13 @@ function DetailContent({
           </p>
         )}
 
-        {renter &&
-          (
-            b.allowedActions.includes('PAY_ADVANCE') ||
-            b.allowedActions.includes('PAY_REMAINING')
-          ) && (
-            <p className="rounded bg-blue-50 p-3">
-              Có khoản được phép thanh toán.
-              Giao diện thực hiện thanh toán do module
-              Payment cung cấp.
-            </p>
-          )}
+        <BookingPaymentPanel
+          bookingId={b.bookingId}
+          isRenter={renter}
+          allowedActions={b.allowedActions}
+          initialSummary={b.paymentSummary}
+          onPaymentUpdated={reload}
+        />
       </section>
 
       {/* Booking actions */}

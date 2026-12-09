@@ -1,5 +1,4 @@
-using System.Text.Json;
-using CarRental.Api.Shared.Contracts;
+using CarRental.Api.Modules.Booking.Application;
 using CarRental.Api.Shared.Persistence;
 using CarRental.Api.Shared.Time;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +16,6 @@ public sealed class PaymentInboxWorker(
 
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
     private static readonly string[] EventTypes = [BookingCancelled, TripCompleted, ExceptionChanged];
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -75,29 +73,13 @@ public sealed class PaymentInboxWorker(
     {
         var db = services.GetRequiredService<AppDbContext>();
         var clock = services.GetRequiredService<IClock>();
-        var payments = services.GetRequiredService<IPaymentBookingService>();
+        var dispatcher = services.GetRequiredService<BookingPaymentEventDispatcher>();
 
         var message = await db.OutboxMessages.AsNoTracking()
             .SingleOrDefaultAsync(m => m.Id == eventId, cancellationToken);
         if (message is null) return;
 
-        switch (message.EventType)
-        {
-            case BookingCancelled:
-                var instruction = JsonSerializer.Deserialize<BookingCancellationInstructionDto>(
-                    message.PayloadJson, JsonOptions)
-                    ?? throw new InvalidOperationException("Invalid cancellation event.");
-                await payments.ProcessCancellationAsync(instruction, cancellationToken);
-                break;
-            case TripCompleted:
-                await payments.OnTripCompletedAsync(message.AggregateId, cancellationToken);
-                break;
-            case ExceptionChanged:
-                await payments.OnExceptionChangedAsync(message.AggregateId, cancellationToken);
-                break;
-            default:
-                return;
-        }
+        if (!await dispatcher.DispatchAsync(message, cancellationToken)) return;
 
         // The handlers above are idempotent, so a crash before this line only causes a safe redelivery.
         db.ChangeTracker.Clear();

@@ -15,5 +15,6 @@ public sealed class Refund
     public string? ProviderRef { get; set; }
     public DateTimeOffset? RefundedAt { get; set; }
     public string ReasonCode { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
     public byte[] Version { get; set; } = Array.Empty<byte>();
 }

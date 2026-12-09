@@ -1,26 +1,43 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
+
 import { PublicLayout } from './app/PublicLayout'
-import { HomePage } from './features/vehicle/pages/HomePage'
-import { PendingFeaturePage } from './shared/components/PendingFeaturePage'
+
+import { accountRoutes } from './features/account/AccountRoutes'
+import { AuthBootstrap } from './features/account/components/AuthBootstrap'
+
 import { bookingRoutes } from './features/booking/BookingRoutes'
+import { paymentRoutes } from './features/payment/PaymentRoutes'
+
 import { promotionDefinitionRoutes } from './features/promotion/definition/PromotionDefinitionRoutes'
+
 import { vehicleRoutes } from './features/vehicle/VehicleRoutes'
+import { HomePage } from './features/vehicle/pages/HomePage'
+
+import { PendingFeaturePage } from './shared/components/PendingFeaturePage'
 
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route element={<PublicLayout />}>
-          {bookingRoutes}
-          {promotionDefinitionRoutes}
-          {vehicleRoutes}
+      <AuthBootstrap>
+        <Routes>
+          <Route element={<PublicLayout />}>
+            <Route index element={<HomePage />} />
 
-          <Route index element={<HomePage />} />
-          <Route path="login" element={<PendingFeaturePage title="Đăng nhập" />} />
-          <Route path="register" element={<PendingFeaturePage title="Đăng ký" />} />
-          <Route path="*" element={<PendingFeaturePage title="Không tìm thấy trang" />} />
-        </Route>
-      </Routes>
+            {accountRoutes}
+            {vehicleRoutes}
+            {bookingRoutes}
+            {paymentRoutes}
+            {promotionDefinitionRoutes}
+
+            <Route
+              path="*"
+              element={
+                <PendingFeaturePage title="Không tìm thấy trang" />
+              }
+            />
+          </Route>
+        </Routes>
+      </AuthBootstrap>
     </BrowserRouter>
   )
 }
