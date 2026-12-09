@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type ReactNode, type FormEvent } from 'reac
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from './useAuth'
 import { accountError } from './accountErrors'
+import { ApiClientError } from '../../../shared/api/apiClient'
 export const panel = 'space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm'
 export const field = 'mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2'
 export const button = 'rounded-lg bg-blue-700 px-4 py-2 text-white disabled:opacity-50'
@@ -44,10 +45,10 @@ export function ActionForm({ children, label, onSubmit, success, autoComplete }:
   return <form className="space-y-3" autoComplete={autoComplete} onSubmit={submit}><ErrorNotice text={action.error}/>{action.message&&<p role="status" className="text-green-800">{action.message}</p>}<fieldset className="space-y-3" disabled={action.busy}>{children}<button className={button} disabled={action.busy}>{action.busy?'Đang xử lý…':label}</button></fieldset></form>
 }
 export function Loaded<T>({ load, children }: { load: () => Promise<T>; children: (data: T, reload: () => void) => ReactNode }) {
-  const [state, setState] = useState<{ data?: T; error?: string }>({}); const [revision,setRevision]=useState(0)
-  useEffect(() => { let active=true;void load().then(data=>{if(active)setState({data})},e=>{if(active)setState({error:accountError(e,'Không thể tải.')})});return()=>{active=false} },[load,revision])
+  const [state, setState] = useState<{ data?: T; error?: string; unauthorized?: boolean }>({}); const [revision,setRevision]=useState(0)
+  useEffect(() => { let active=true;void load().then(data=>{if(active)setState({data})},e=>{if(active)setState({error:accountError(e,'Không thể tải.'),unauthorized:e instanceof ApiClientError&&e.status===401})});return()=>{active=false} },[load,revision])
   const reload=()=>{setState({});setRevision(x=>x+1)}
-  if(state.error)return <section className={panel}><ErrorNotice text={state.error}/><button className={secondary} onClick={reload}>Thử lại</button><Link className="ml-3 underline" to="/login">Đăng nhập</Link></section>
+  if(state.error)return <section className={panel}><ErrorNotice text={state.error}/><button className={secondary} onClick={reload}>Thử lại</button>{state.unauthorized&&<Link className="ml-3 underline" to="/login">Đăng nhập</Link>}</section>
   if(!('data' in state))return <p role="status">Đang tải…</p>
   return <>{children(state.data as T,reload)}</>
 }

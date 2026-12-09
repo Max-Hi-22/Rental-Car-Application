@@ -5,7 +5,7 @@ import type { AccountProfileDto, AccountSummaryDto, IdentityDocumentDto } from '
 import type { OwnerApplicationStatus } from '../../../shared/types/enums'
 export interface OwnerApplication { applicationId: string; accountId: string; status: OwnerApplicationStatus; reason: string | null; reviewReason: string | null; createdAt: string; version: string }
 export interface AdminIdentity { accountId: string; accountVersion: string; document: IdentityDocumentDto }
-export interface NotificationItem { notificationId: string; title: string; message: string; notificationType: string; readAt: string | null; createdAt: string }
+export interface NotificationItem { notificationId: string; title: string; message: string; notificationType: string; entityType: string | null; entityId: string | null; readAt: string | null; createdAt: string }
 export async function request<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
   return (await apiRequest<T>(path, { method, body: data instanceof FormData ? data : data === undefined ? undefined : JSON.stringify(data) })).data as T
 }
@@ -17,7 +17,7 @@ export const accountApi = {
   adminDocuments: (page: number) => request<PagedDto<AdminIdentity>>(`/admin/identity-documents?documentStatus=PENDING&page=${page}`),
   adminApplications: (page: number) => request<PagedDto<OwnerApplication>>(`/admin/owner-applications?status=PENDING&page=${page}`),
   unreadNotificationCount: async () => (await request<PagedDto<NotificationItem>>('/notifications?unreadOnly=true&page=1&pageSize=1')).totalItems,
-  notifications: (page: number) => request<PagedDto<NotificationItem>>(`/notifications?page=${page}`),
+  notifications: (page: number, unreadOnly = false) => request<PagedDto<NotificationItem>>(`/notifications?page=${page}&unreadOnly=${unreadOnly}`),
 }
 export async function downloadDocument(id: string) {
   const token = await accessToken()

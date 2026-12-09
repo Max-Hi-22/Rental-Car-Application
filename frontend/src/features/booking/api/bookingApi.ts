@@ -20,7 +20,7 @@ const write = <T>(path: string, method: string, body?: object, key?: string) => 
 })
 const bookingPath = (id: string) => `/bookings/${encodeURIComponent(id)}`
 export const bookingApi = {
-  quote: (input: QuoteRequest) => write<RentalQuoteDto>('/bookings/quotes', 'POST', input),
+  quote: (input: QuoteRequest, signal?: AbortSignal) => readData<RentalQuoteDto>('/bookings/quotes', { method: 'POST', body: JSON.stringify(input), signal }),
   submit: (input: CreateBookingRequest, key: string) => write<BookingDetailDto>('/bookings', 'POST', input, key),
   list: (view: BookingView, filters: Record<string, string | number | undefined>, signal?: AbortSignal) => readData<PagedDto<BookingSummaryDto>>(`${view === 'renter' ? '/bookings/my' : `/${view}/bookings`}${queryString(filters)}`, { signal }),
   detail: (id: string, signal?: AbortSignal) => readData<BookingDetailDto>(bookingPath(id), { signal }),
@@ -39,6 +39,6 @@ export const bookingApi = {
   deleteReply: (id: string) => write<PrivateReviewDto>(`/owner/reviews/${encodeURIComponent(id)}/reply`, 'DELETE'),
   adminReviews: (page: number, signal?: AbortSignal) => readData<PagedDto<PrivateReviewDto>>(`/admin/reviews${queryString({ page, pageSize: 20 })}`, { signal }),
   moderate: (id: string, hide: boolean, target: 'REVIEW' | 'REPLY', reason: string) => write<PrivateReviewDto>(`/admin/reviews/${encodeURIComponent(id)}/${hide ? 'hide' : 'restore'}`, 'POST', { target, reason }),
-  eligible: (input: QuoteRequest) => readData<PromotionSummaryDto[]>(`/promotions/eligible${queryString({ vehicleId: input.vehicleId, scheduledStartAt: input.scheduledStartAt, scheduledEndAt: input.scheduledEndAt })}`),
+  eligible: (input: QuoteRequest, signal?: AbortSignal) => readData<PromotionSummaryDto[]>(`/promotions/eligible${queryString({ vehicleId: input.vehicleId, scheduledStartAt: input.scheduledStartAt, scheduledEndAt: input.scheduledEndAt })}`, { signal }),
   redemptions: (view: 'admin' | 'owner', id: string, page: number, signal?: AbortSignal) => readData<PagedDto<PromotionRedemptionDto>>(`/${view}/promotions/${encodeURIComponent(id)}/redemptions${queryString({ page, pageSize: 20 })}`, { signal }),
 }

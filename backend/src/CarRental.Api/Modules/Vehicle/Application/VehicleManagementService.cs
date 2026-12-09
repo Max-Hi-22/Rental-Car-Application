@@ -12,7 +12,7 @@ public sealed record VehicleImageDto(Guid ImageId, Guid FileId, bool IsPrimary, 
 public sealed record OwnerVehicleDto(Guid VehicleId, Guid VehicleIdentityId, Guid OwnerId, VehicleUpsertRequest Information,
     ApprovalStatus ApprovalStatus, ListingStatus ListingStatus, string? ApprovalReason, int PriceVersion,
     IReadOnlyList<VehicleImageDto> Images, IReadOnlyList<VehicleDocumentDto> Documents, string Version);
-public sealed record VehicleDetailDto(VehicleSummaryDto Summary, FuelType FuelType, string Description, IReadOnlyList<VehicleImageDto> Images);
+public sealed record VehicleDetailDto(VehicleSummaryDto Summary, FuelType FuelType, string Description, IReadOnlyList<VehicleImageDto> Images, string OwnerDisplayName);
 public sealed record VehiclePeriodRequest(DateTimeOffset StartAt, DateTimeOffset EndAt, string? Reason, string? Version);
 public sealed record VehicleDocumentDecision(Guid DocumentId, string Version, string Decision, string? Reason);
 public sealed record VehicleReviewRequest(string Decision, string? Reason, IReadOnlyList<VehicleDocumentDecision> DocumentDecisions,

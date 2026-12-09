@@ -18,6 +18,8 @@ import { QuoteAmounts } from './BookingCheckoutPage'
 import { BookingReviewPanel } from '../components/BookingReviewPanel'
 import { BookingExceptionPanel } from '../components/BookingExceptionPanel'
 import type { BookingDetailDto, BookingView } from '../types/bookingTypes'
+import { useConfirmDialog } from '../../../shared/components/useConfirmDialog'
+import { CancellationPolicyNotice } from '../components/CancellationPolicyNotice'
 import { BookingPaymentPanel } from '../../payment/components/BookingPaymentPanel'
 
 export function BookingDetailPage({ view }: { view: BookingView }) {
@@ -67,6 +69,7 @@ function DetailContent({
   view: BookingView
   reload: () => void
 }) {
+  const { confirm, dialog } = useConfirmDialog()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [reason, setReason] = useState('')
@@ -173,6 +176,7 @@ function DetailContent({
 
   return (
     <>
+      {dialog}
       {/* Booking information */}
       <section className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -310,9 +314,9 @@ function DetailContent({
           <button
             className={button}
             disabled={busy}
-            onClick={() => {
+            onClick={async () => {
               if (
-                window.confirm(
+                await confirm(
                   'Chấp nhận yêu cầu và giữ lịch xe?'
                 )
               ) {
@@ -328,11 +332,11 @@ function DetailContent({
         {owner && b.allowedActions.includes('REJECT') && (
           <form
             className="space-y-2"
-            onSubmit={e => {
+            onSubmit={async e => {
               e.preventDefault()
 
               if (
-                window.confirm(
+                await confirm(
                   'Từ chối yêu cầu này?'
                 )
               ) {
@@ -389,11 +393,11 @@ function DetailContent({
               {estimate && (
                 <form
                   className="space-y-3 rounded-lg bg-amber-50 p-4"
-                  onSubmit={e => {
+                  onSubmit={async e => {
                     e.preventDefault()
 
                     if (
-                      window.confirm(
+                      await confirm(
                         'Xác nhận hủy chuyến thuê?'
                       )
                     ) {
@@ -420,11 +424,10 @@ function DetailContent({
                     {formatDateTime(
                       estimate.calculatedAt
                     )}
-                    {' · '}
-                    Chính sách{' '}
-                    {estimate.cancellationPolicyVersion}
+
                   </p>
 
+                  <CancellationPolicyNotice version={estimate.cancellationPolicyVersion}/>
                   {estimate.isProvisional && (
                     <label className="flex gap-2">
                       <input

@@ -8,6 +8,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CarRental.Api.Modules.Vehicle.Application;
 
+public sealed record VehicleSearchOptions(string[] Brands, long MaxDailyRate, long MaxHourlyRate, string[] ProvinceCodes);
+
 public sealed class VehiclePublicService(AppDbContext db, VehicleBookingReader reader, VehicleManagementService management,
     IClock clock,IServiceProvider services)
 {
@@ -39,9 +41,30 @@ public sealed class VehiclePublicService(AppDbContext db, VehicleBookingReader r
             images.FirstOrDefault(x=>x.IsPrimary)?.Url,rating.AverageRating,rating.ReviewCount,available,promotionCount);
     }
     public async Task<VehicleDetailDto> Detail(Guid id,CancellationToken ct)
-    {var v=await PublicListing(id,ct);return new(await Summary(v,null,null,null,ct),v.FuelType,v.Description,await management.Images(id,true,ct));}
+    {
+        var v = await PublicListing(id, ct);
+        var owner = await Require<IAccountEligibilityService>().GetAccountSummaryAsync(v.OwnerId, ct);
+        return new(await Summary(v, null, null, null, ct), v.FuelType, v.Description,
+            await management.Images(id, true, ct), owner.DisplayName);
+    }
     public async Task<PagedDto<ReviewDto>> Reviews(Guid id,int page,int pageSize,CancellationToken ct)
     {VehicleManagementService.Page(page,pageSize);var v=await PublicListing(id,ct);return await Require<IReviewSummaryReader>().GetPublicReviewsAsync(v.VehicleIdentityId,page,pageSize,ct);}
+    public async Task<VehicleSearchOptions> SearchOptions(CancellationToken ct)
+    {
+        var candidates = await db.Set<VehicleListing>().AsNoTracking()
+            .Where(x => x.ApprovalStatus == ApprovalStatus.Approved && x.ListingStatus == ListingStatus.Active && x.DeletedAt == null)
+            .OrderBy(x => x.Id).Take(501).ToListAsync(ct);
+        if (candidates.Count > 500) throw new VehicleException("SEARCH_TOO_BROAD", 400);
+        var now = clock.UtcNow;
+        var eligible = new List<VehicleListing>();
+        foreach (var vehicle in candidates)
+            if ((await reader.CheckVehicleEligibilityAsync(vehicle.Id, now, now.AddSeconds(1), false, ct)).IsEligible)
+                eligible.Add(vehicle);
+        return new(eligible.Select(x => x.Brand).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x).ToArray(),
+            eligible.Select(x => x.DailyRate).DefaultIfEmpty(0).Max(),
+            eligible.Select(x => x.HourlyRate).DefaultIfEmpty(0).Max(),
+            eligible.Select(x => x.ProvinceCode).Distinct().OrderBy(x => x).ToArray());
+    }
     public async Task<PagedDto<VehicleSummaryDto>> Search(VehicleSearch r,CancellationToken ct)
     {
         var (page,size)=VehicleManagementService.Page(r.Page,r.PageSize);
@@ -67,7 +90,7 @@ public sealed class VehiclePublicService(AppDbContext db, VehicleBookingReader r
         if(r.MaxHourlyRate.HasValue)query=query.Where(x=>x.HourlyRate<=r.MaxHourlyRate);
         if(r.MinDailyRate.HasValue)query=query.Where(x=>x.DailyRate>=r.MinDailyRate);
         if(r.MaxDailyRate.HasValue)query=query.Where(x=>x.DailyRate<=r.MaxDailyRate);
-        if(r.SortBy is not(null or "createdAt" or "hourlyRate" or "dailyRate" or "averageRating"))throw new VehicleException("INVALID_SORT",400);
+        VehicleSearchSort.Validate(r.SortBy);
         // Correct filtering before pagination. Bounded candidate set for local coursework, not a production search engine.
         var candidates=await query.OrderByDescending(x=>x.CreatedAt).ThenBy(x=>x.Id).Take(501).ToListAsync(ct);
         if(candidates.Count>500)throw new VehicleException("SEARCH_TOO_BROAD",400);
@@ -83,7 +106,7 @@ public sealed class VehiclePublicService(AppDbContext db, VehicleBookingReader r
             var summary=await Summary(v,available,r.ScheduledStartAt,r.ScheduledEndAt,ct);
             if(r.MinRating.HasValue&&(!summary.AverageRating.HasValue||summary.AverageRating<r.MinRating))continue;rows.Add(summary);
         }
-        IEnumerable<VehicleSummaryDto> sorted=r.SortBy switch{"hourlyRate"=>rows.OrderBy(x=>x.HourlyRate),"dailyRate"=>rows.OrderBy(x=>x.DailyRate),"averageRating"=>rows.OrderBy(x=>x.AverageRating==null).ThenByDescending(x=>x.AverageRating),_=>rows};
+        var sorted = VehicleSearchSort.Apply(rows, r.SortBy);
         return new(sorted.Skip((page-1)*size).Take(size).ToArray(),page,size,rows.Count,(int)Math.Ceiling(rows.Count/(double)size));
     }
 }
