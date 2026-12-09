@@ -4,7 +4,7 @@ using CarRental.Api.Shared.Contracts.Enums;
 using CarRental.Api.Shared.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace CarRental.Api.Modules.Payment.Application;
+namespace CarRental.Api.Modules.Payment.Application;s
 
 // Admin-only operations. Callers must already be authorized as Admin.
 public sealed class PaymentAdminService(

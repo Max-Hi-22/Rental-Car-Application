@@ -281,7 +281,6 @@ public sealed class PaymentGatewayResultService(
             }
             return true;
         }, cancellationToken);
-
     // The remaining balance is applied here directly: Booking does not decide it.
     private async Task<GatewayRecordOutcome> ApplyRemainingAsync(
         PaymentRecord payment, PaymentSession session, PaymentTransaction transaction,

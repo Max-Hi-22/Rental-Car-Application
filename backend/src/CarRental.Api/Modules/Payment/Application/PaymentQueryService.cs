@@ -1,6 +1,7 @@
 using CarRental.Api.Modules.Payment.Domain;
 using CarRental.Api.Shared.Contracts;
 using CarRental.Api.Shared.Contracts.Enums;
+using CarRental.Api.Shared.Errors;
 using CarRental.Api.Shared.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -128,12 +129,24 @@ public sealed class PaymentQueryService(
     }
 
     public async Task<PagedDto<OwnerSettlementDto>> GetOwnerSettlementsAsync(
+    private async Task EnsureAccessAsync(
+        Guid bookingId, Guid accountId, bool isAdmin, CancellationToken cancellationToken)
+    {
+        if (isAdmin) return;
+
+        var snapshot = await bookings.GetBookingFinancialSnapshotAsync(bookingId, cancellationToken);
+        // Hide the existence of bookings that belong to other accounts.
+        if (snapshot.RenterId != accountId && snapshot.OwnerId != accountId)
+            throw new PaymentException("RESOURCE_NOT_FOUND", 404);
+    }
+        public async Task<PagedDto<OwnerSettlementDto>> GetOwnerSettlementsAsync(
         Guid ownerId, SettlementStatus? status, DateTimeOffset? from, DateTimeOffset? to,
         int page, int pageSize, CancellationToken cancellationToken)
     {
-        page = Math.Max(1, page);
+        page = Math.Max(1, page);S
         pageSize = pageSize <= 0 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
 
+        // The owner comes from the authenticated account, never from the request.
         var query = db.Set<OwnerSettlement>().AsNoTracking().Where(s => s.OwnerId == ownerId);
         if (status is { } st) query = query.Where(s => s.SettlementStatus == st);
         if (from is { } f) query = query.Where(s => s.RecognizedAt >= f);
