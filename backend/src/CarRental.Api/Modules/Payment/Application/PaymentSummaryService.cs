@@ -64,10 +64,14 @@ public sealed class PaymentSummaryService(
         var remainingEligibility = await bookings.GetPaymentEligibilityAsync(bookingId, PaymentKind.Remaining, cancellationToken);
         var hasBlocking = advanceEligibility.HasBlockingException || remainingEligibility.HasBlockingException;
 
-        var kinds = new List<PaymentKind>();
-        if (advanceEligibility.IsEligible) kinds.Add(PaymentKind.Advance);
-        if (remainingEligibility.IsEligible) kinds.Add(PaymentKind.Remaining);
+                // Booking only reports whether the booking state allows payment; amounts already applied are filtered here.
+        var advanceOpen = appliedAdvance < snapshot.AdvancePaymentAmount;
+        var remainingOpen = appliedAdvance >= snapshot.AdvancePaymentAmount
+            && appliedRemaining < snapshot.RemainingRentalFee;
 
+        var kinds = new List<PaymentKind>();
+        if (advanceEligibility.IsEligible && advanceOpen) kinds.Add(PaymentKind.Advance);
+        if (remainingEligibility.IsEligible && remainingOpen) kinds.Add(PaymentKind.Remaining);
         var payable = PaymentStatusPolicy.Payable(
             snapshot.BookingStatus, hasBlocking,
             snapshot.AdvancePaymentAmount, appliedAdvance,
