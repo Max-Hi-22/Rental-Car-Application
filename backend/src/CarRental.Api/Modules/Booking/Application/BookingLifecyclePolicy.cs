@@ -23,6 +23,11 @@ public static class BookingLifecyclePolicy
             return PaymentApplicationDecision.Apply;
         return PaymentApplicationDecision.RefundUnapplied;
     }
+    // Unknown, success, malformed payloads and unrecognized codes never authorize early expiry.
+    public static bool IsDefinitivelyUnpaid(ReconciliationResultDto result) =>
+        result.Status == ReconciliationStatuses.DefinitiveUnpaid &&
+        result.TransactionId is null && result.GatewayPaidAt is null;
+
     public static bool HasReachedExpiry(RentalBooking b, DateTimeOffset now, bool definitiveUnpaid) => b.BookingStatus switch
     {
         BookingStatus.Pending => now >= b.ResponseDeadlineAt,

@@ -19,10 +19,11 @@ public sealed class BookingScheduledLifecycle(AppDbContext db, IServiceProvider 
         if (jobInfo.JobType == "BOOKING_HOLD_EXPIRY" && candidate.BookingStatus == BookingStatus.Accepted && candidate.HoldExpiresAt is { } hold &&
             clock.UtcNow >= hold && clock.UtcNow < BookingRules.ReconciliationDeadline(hold, candidate.ScheduledStartAt))
         {
-            // Gateway querying is outside all SQL locks and transactions. D must agree this status string;
-            // any other/unknown response is conservatively retried through grace.
+            // Gateway querying is outside all SQL locks and transactions.
+            // VERIFIED_SUCCESS must be delivered by Payment via the durable verified-event path;
+            // this DTO alone cannot confirm a booking. UNKNOWN waits until the bounded grace limit.
             var reconcile = await Require<IPaymentBookingService>().ReconcileAdvanceAsync(candidate.Id, ct);
-            definitiveUnpaid = reconcile.Status == "DEFINITIVE_UNPAID" && reconcile.TransactionId is null;
+            definitiveUnpaid = BookingLifecyclePolicy.IsDefinitivelyUnpaid(reconcile);
         }
         // Reconciliation might have applied a callback using this same scoped context; drop stale tracked rows.
         db.ChangeTracker.Clear();
