@@ -1,4 +1,5 @@
 using CarRental.Api.Modules.Account.Domain;
+using CarRental.Api.Modules.Account.Application;
 using CarRental.Api.Shared.Contracts;
 using CarRental.Api.Shared.Errors;
 using CarRental.Api.Shared.Persistence;
@@ -64,6 +65,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     };
 });
 builder.Services.AddAuthorization();
+builder.Services.AddAccountModule();
 builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
 {
     options.InvalidModelStateResponseFactory = context =>
@@ -77,10 +79,17 @@ builder.Services.AddOpenApi();
 builder.Services.AddBookingModule();
 builder.Services.AddPromotionDefinitionModule();
 var app = builder.Build();
+if (app.Configuration.GetValue<bool>("Account:SeedDemoAdmin"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<DemoAdminSeeder>().SeedAsync(CancellationToken.None);
+}
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.UseExceptionHandler(GlobalExceptionHandler.CreateOptions());
 // HTTP is retained only for the existing local public-shell test. JWT is HTTPS-only.
+app.UseRouting();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
 app.Run();
