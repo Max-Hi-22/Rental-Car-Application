@@ -28,6 +28,7 @@ public sealed class PaymentSessionConfiguration : IEntityTypeConfiguration<Payme
         e.Property(x => x.SessionStatus).HasColumnName("session_status").HasColumnType("varchar(48)")
             .HasConversion<WireEnumValueConverter<PaymentSessionStatus>>();
         e.Property(x => x.ExpiresAt).HasColumnName("expires_at");
+        e.Property(x => x.CreatedAt).HasColumnName("created_at");
         e.Property(x => x.CashDueAt).HasColumnName("cash_due_at");
         e.Property(x => x.ClosedAt).HasColumnName("closed_at");
         e.Property(x => x.Version).HasColumnName("version").IsRowVersion();
