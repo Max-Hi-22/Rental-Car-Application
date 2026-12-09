@@ -9,7 +9,9 @@ namespace CarRental.Api.Modules.Payment.Application;
 // Admin-only operations. Callers must already be authorized as Admin.
 public sealed class PaymentAdminService(
     AppDbContext db,
-    PaymentRefundService refunds)
+    PaymentRefundService refunds,
+    PaymentGatewayResultService gatewayResults,
+    PaymentBookingService bookingService)
 {
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 50;
@@ -51,6 +53,60 @@ public sealed class PaymentAdminService(
         return new PagedDto<PaymentTransactionDto>(
             items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
+
+    public async Task<PagedDto<RefundDto>> GetRefundsAsync(
+        Guid? bookingId, RefundStatus? status, RefundMethod? method,
+        DateTimeOffset? from, DateTimeOffset? to, int page, int pageSize,
+        CancellationToken cancellationToken)
+    {
+        page = Math.Max(1, page);
+        pageSize = pageSize <= 0 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
+
+        var query = db.Set<Refund>().AsNoTracking().AsQueryable();
+        if (bookingId is { } b) query = query.Where(r => r.BookingId == b);
+        if (status is { } s) query = query.Where(r => r.RefundStatus == s);
+        if (method is { } m) query = query.Where(r => r.RefundMethod == m);
+        if (from is { } f) query = query.Where(r => r.CreatedAt >= f);
+        if (to is { } t2) query = query.Where(r => r.CreatedAt < t2);
+
+        var total = await query.CountAsync(cancellationToken);
+        var rows = await query
+            .OrderByDescending(r => r.CreatedAt)
+            .ThenBy(r => r.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        var items = rows.Select(r => new RefundDto(
+            r.Id, r.BookingId, r.TransactionId, r.Amount,
+            r.RefundStatus, r.RefundMethod, r.ReasonCode,
+            r.RefundedAt, r.CreatedAt, r.RefundMethod == RefundMethod.CashSimulated)).ToList();
+
+        return new PagedDto<RefundDto>(
+            items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
+    }
+
+    public async Task<ReconciliationResultDto> ReconcileBookingAsync(
+        Guid bookingId, PaymentKind? kind, CancellationToken cancellationToken)
+    {
+        ReconciliationResultDto result;
+        if (kind is { } specificKind)
+        {
+            result = await gatewayResults.ReconcileAsync(bookingId, specificKind, cancellationToken);
+        }
+        else
+        {
+            var advanceResult = await gatewayResults.ReconcileAsync(bookingId, PaymentKind.Advance, cancellationToken);
+            var remainingResult = await gatewayResults.ReconcileAsync(bookingId, PaymentKind.Remaining, cancellationToken);
+            result = advanceResult.Status == ReconciliationStatuses.VerifiedSuccess ? advanceResult : remainingResult;
+        }
+
+        await bookingService.TryCompletePendingCancellationSettlementAsync(bookingId, cancellationToken);
+        return result;
+    }
+
+    public Task<RefundStatus> ReconcileRefundAsync(Guid refundId, CancellationToken cancellationToken)
+        => refunds.ReconcileRefundAsync(refundId, cancellationToken);
 
     // Retry is allowed only for a refund that failed definitively. A refund with an unknown
     // outcome may already have reached the customer and must be reconciled instead.

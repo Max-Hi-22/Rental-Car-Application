@@ -35,6 +35,32 @@ public sealed class PaymentQueryController(PaymentQueryService queries) : Contro
         return Ok(Wrap(data, "Lấy lịch sử giao dịch thành công."));
     }
 
+    [HttpGet("api/v1/bookings/{bookingId:guid}/refunds")]
+    public async Task<ActionResult<ApiResponse<PagedDto<RefundDto>>>> GetRefunds(
+        Guid bookingId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryGetAccountId(out var accountId)) return Unauthorized();
+
+        var data = await queries.GetRefundsAsync(
+            bookingId, accountId, User.IsInRole(RoleNames.Admin), page, pageSize, cancellationToken);
+        return Ok(Wrap(data, "Lấy lịch sử hoàn tiền thành công."));
+    }
+
+    [HttpGet("api/v1/payments/my-transactions")]
+    public async Task<ActionResult<ApiResponse<PagedDto<PaymentTransactionDto>>>> GetMyTransactions(
+        [FromQuery] PaymentTransactionStatus? status, [FromQuery] PaymentMethod? method,
+        [FromQuery] DateTimeOffset? fromDate, [FromQuery] DateTimeOffset? toDate,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryGetAccountId(out var accountId)) return Unauthorized();
+
+        var data = await queries.GetMyTransactionsAsync(
+            accountId, status, method, fromDate, toDate, page, pageSize, cancellationToken);
+        return Ok(Wrap(data, "Lấy lịch sử giao dịch cá nhân thành công."));
+    }
+
     [HttpGet("api/v1/owner/settlements")]
     public async Task<ActionResult<ApiResponse<PagedDto<OwnerSettlementDto>>>> GetOwnerSettlements(
         [FromQuery] SettlementStatus? status, [FromQuery] DateTimeOffset? fromDate,

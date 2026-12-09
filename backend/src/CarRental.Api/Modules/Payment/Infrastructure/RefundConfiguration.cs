@@ -1,3 +1,4 @@
+using CarRental.Api.Modules.Booking.Domain;
 using CarRental.Api.Modules.Payment.Domain;
 using CarRental.Api.Shared.Contracts.Enums;
 using CarRental.Api.Shared.Persistence;
@@ -33,6 +34,7 @@ public sealed class RefundConfiguration : IEntityTypeConfiguration<Refund>
         e.Property(x => x.ProviderRef).HasColumnName("provider_ref").HasMaxLength(128);
         e.Property(x => x.RefundedAt).HasColumnName("refunded_at");
         e.Property(x => x.ReasonCode).HasColumnName("reason_code").HasMaxLength(80).IsRequired();
+        e.Property(x => x.CreatedAt).HasColumnName("created_at");
         e.Property(x => x.Version).HasColumnName("version").IsRowVersion();
 
         e.HasIndex(x => x.BookingId);
@@ -43,7 +45,8 @@ public sealed class RefundConfiguration : IEntityTypeConfiguration<Refund>
             .IsUnique()
             .HasFilter("[provider_ref] IS NOT NULL");
 
-        e.HasOne<PaymentTransaction>().WithMany().HasForeignKey(x => x.TransactionId);
-        // Foreign keys to bookings and cancellations are added once those entities exist.
+        e.HasOne<PaymentTransaction>().WithMany().HasForeignKey(x => x.TransactionId).OnDelete(DeleteBehavior.NoAction);
+        e.HasOne<RentalBooking>().WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.NoAction);
+        e.HasOne<BookingCancellation>().WithMany().HasForeignKey(x => x.CancellationId).OnDelete(DeleteBehavior.NoAction);
     }
 }

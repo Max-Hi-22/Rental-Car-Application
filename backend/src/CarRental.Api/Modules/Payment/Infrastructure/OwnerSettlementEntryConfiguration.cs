@@ -1,5 +1,6 @@
 using CarRental.Api.Modules.Account.Domain;
 using CarRental.Api.Modules.Payment.Domain;
+using CarRental.Api.Modules.Booking.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -42,6 +43,7 @@ public sealed class OwnerSettlementEntryConfiguration : IEntityTypeConfiguration
         e.HasOne<OwnerSettlement>().WithMany().HasForeignKey(x => x.SettlementId);
         e.HasOne<OwnerSettlementEntry>().WithMany().HasForeignKey(x => x.ReversedEntryId);
         e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.OwnerId);
+        e.HasOne<RentalBooking>().WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.NoAction);
         // Foreign key to bookings is added once the Booking entity is on the integration branch.
     }
 }

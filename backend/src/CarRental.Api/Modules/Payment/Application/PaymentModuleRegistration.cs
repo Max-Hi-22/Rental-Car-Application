@@ -13,7 +13,9 @@ public static class PaymentModuleRegistration
         services.AddHttpClient<IPaymentGateway, VnPayGateway>(client =>
             client.Timeout = TimeSpan.FromSeconds(15));
         services.AddScoped<PaymentSummaryService>();
-        services.AddScoped<IPaymentBookingService, PaymentBookingService>();
+        services.AddScoped<PaymentBookingService>();
+        services.AddScoped<IPaymentBookingService>(sp =>
+            sp.GetRequiredService<PaymentBookingService>());
         services.AddScoped<PaymentSessionService>();
         services.AddScoped<PaymentGatewayResultService>();
         services.AddHostedService<PaymentOutboxWorker>();
@@ -24,6 +26,7 @@ public static class PaymentModuleRegistration
         services.AddHostedService<PaymentInboxWorker>();
         services.AddScoped<PaymentAdminService>();
         services.AddHostedService<PaymentReminderWorker>();
+        services.AddHostedService<PaymentRefundWorker>();
         return services;
     }
 }

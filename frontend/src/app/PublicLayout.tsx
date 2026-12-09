@@ -1,4 +1,5 @@
 import { Link, Outlet } from 'react-router-dom'
+import { AccountNav } from '../features/account/components/AccountNav'
 
 export function PublicLayout() {
   return (
@@ -8,8 +9,7 @@ export function PublicLayout() {
           <Link to="/" className="text-xl font-bold tracking-tight text-blue-700">CarRental</Link>
           <nav aria-label="Điều hướng chính" className="flex flex-wrap items-center gap-5 text-sm font-medium">
             <Link to="/vehicles" className="hover:text-blue-700">Tìm xe</Link>
-            <Link to="/login" className="hover:text-blue-700">Đăng nhập</Link>
-            <Link to="/register" className="rounded-lg bg-blue-700 px-4 py-2 text-white hover:bg-blue-800">Đăng ký</Link>
+            <AccountNav />
           </nav>
         </div>
       </header>

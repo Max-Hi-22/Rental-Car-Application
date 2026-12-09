@@ -46,6 +46,73 @@ public sealed class PaymentBookingService(
     public Task<PaymentSummaryDto> GetPaymentSummaryAsync(Guid bookingId, CancellationToken cancellationToken)
         => summaries.GetPaymentSummaryAsync(bookingId, cancellationToken);
 
+    public async Task<bool> HasOpenFinancialObligationsAsync(Guid bookingId, CancellationToken cancellationToken)
+    {
+        if (db.Database.CurrentTransaction is not null)
+            return await ReadOpenFinancialObligationsAsync(bookingId, cancellationToken);
+
+        // Standalone diagnostic reads must not save unrelated tracked changes.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var result = await ReadOpenFinancialObligationsAsync(bookingId, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
+    private async Task<bool> ReadOpenFinancialObligationsAsync(Guid bookingId, CancellationToken ct)
+    {
+        // No gateway requests, no writes; hold the payment lock through the caller's commit.
+        await locks.AcquireAsync($"payment:{bookingId:D}", ct);
+        var snapshot = await bookings.GetBookingFinancialSnapshotAsync(bookingId, ct);
+        if (snapshot.BookingStatus is not (BookingStatus.Completed or BookingStatus.Cancelled or BookingStatus.Rejected or BookingStatus.Expired))
+            return true;
+
+        // An outbox event is complete only for the relevant consumer. Booking events use processed_events;
+        // ADVANCE_VERIFIED is the existing Payment-owned outbox workflow using ProcessedAt.
+        var pendingEvents = await db.OutboxMessages.AsNoTracking().AnyAsync(m => m.AggregateId == bookingId &&
+            (((m.EventType == "BOOKING_CANCELLED" || m.EventType == "TRIP_COMPLETED" || m.EventType == "BOOKING_EXCEPTION_CHANGED") &&
+              !db.ProcessedEvents.Any(p => p.Consumer == "payment" && p.EventId == m.Id)) ||
+             (m.EventType == "ADVANCE_VERIFIED" && m.ProcessedAt == null)), ct);
+        if (pendingEvents) return true;
+
+        var records = await db.Set<PaymentRecord>().AsNoTracking()
+            .Where(p => p.BookingId == bookingId)
+            .ToListAsync(ct);
+
+        if (records.Any(r => r.PaymentRecordStatus is PaymentRecordStatus.Unpaid or PaymentRecordStatus.Pending))
+            return true;
+
+        var transactions = await db.Set<PaymentTransaction>().AsNoTracking()
+            .Where(t => t.BookingId == bookingId)
+            .ToListAsync(ct);
+
+        if (transactions.Any(t =>
+                t.TransactionStatus == PaymentTransactionStatus.Unknown ||
+                t.ApplicationStatus == PaymentApplicationStatus.PendingApplication))
+            return true;
+
+        var hasPendingSession = await db.Set<PaymentSession>().AsNoTracking()
+            .AnyAsync(s => s.BookingId == bookingId &&
+                (s.SessionStatus == PaymentSessionStatus.Pending || s.SessionStatus == PaymentSessionStatus.Unknown), ct);
+        if (hasPendingSession) return true;
+
+        var hasUnfinishedRefund = await db.Set<Refund>().AsNoTracking()
+            .AnyAsync(r => r.BookingId == bookingId &&
+                (r.RefundStatus == RefundStatus.Pending || r.RefundStatus == RefundStatus.Unknown), ct);
+        if (hasUnfinishedRefund) return true;
+
+        var cancellationSettlement = await db.Set<CancellationSettlement>().AsNoTracking()
+            .SingleOrDefaultAsync(c => c.BookingId == bookingId, ct);
+        if (cancellationSettlement is not null && cancellationSettlement.ReconciliationPending)
+            return true;
+
+        var ownerSettlement = await db.Set<OwnerSettlement>().AsNoTracking()
+            .SingleOrDefaultAsync(o => o.BookingId == bookingId, ct);
+        if (ownerSettlement is not null && ownerSettlement.SettlementStatus == SettlementStatus.Pending)
+            return true;
+
+        return false;
+    }
+
     public Task<ReconciliationResultDto> ReconcileAdvanceAsync(Guid bookingId, CancellationToken cancellationToken)
         => gatewayResults.ReconcileAdvanceAsync(bookingId, cancellationToken);
 
@@ -246,6 +313,34 @@ public sealed class PaymentBookingService(
     public Task OnExceptionChangedAsync(Guid bookingId, CancellationToken cancellationToken)
         => EvaluateSettlementUnderLockAsync(bookingId, cancellationToken);
 
+    // Completes a cancellation settlement once all unresolved gateway sessions, transactions, and refunds are settled.
+    public Task TryCompletePendingCancellationSettlementAsync(Guid bookingId, CancellationToken cancellationToken)
+        => unitOfWork.ExecuteAsync(async token =>
+        {
+            await locks.AcquireAsync($"payment:{bookingId:D}", token);
+
+            var settlement = await db.Set<CancellationSettlement>()
+                .SingleOrDefaultAsync(s => s.BookingId == bookingId, token);
+            if (settlement is null || !settlement.ReconciliationPending) return true;
+
+            if (await HasUnresolvedAsync(bookingId, null, token)) return true;
+
+            var hasUnresolvedRefund = await db.Set<Refund>().AsNoTracking()
+                .AnyAsync(r => r.BookingId == bookingId
+                    && (r.RefundStatus == RefundStatus.Pending || r.RefundStatus == RefundStatus.Unknown), token);
+            if (hasUnresolvedRefund) return true;
+
+            var now = clock.UtcNow;
+            var snapshot = await bookings.GetBookingFinancialSnapshotAsync(bookingId, token);
+            settlement.ReconciliationPending = false;
+            settlement.SettledAt = now;
+
+            await RecordCancellationFeeAsync(snapshot, settlement, now, token);
+            AddAudit(bookingId, "CANCELLATION_SETTLEMENT", settlement.Id,
+                "RECONCILIATION_PENDING", "SETTLED", "RECONCILIATION", null, now);
+            return true;
+        }, cancellationToken);
+
     private Task EvaluateSettlementUnderLockAsync(Guid bookingId, CancellationToken cancellationToken)
         => unitOfWork.ExecuteAsync(async token =>
         {
@@ -426,7 +521,8 @@ public sealed class PaymentBookingService(
                 ? RefundMethod.Vnpay
                 : RefundMethod.CashSimulated,
             RefundStatus = RefundStatus.Pending,
-            ReasonCode = reasonCode
+            ReasonCode = reasonCode,
+            CreatedAt = now
         });
     }
 

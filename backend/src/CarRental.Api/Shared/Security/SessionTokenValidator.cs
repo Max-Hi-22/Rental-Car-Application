@@ -3,10 +3,10 @@ using CarRental.Api.Shared.Contracts.Enums;
 using CarRental.Api.Shared.Persistence;
 using CarRental.Api.Shared.Time;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Identity;
+using CarRental.Api.Shared.Contracts;
 using Microsoft.EntityFrameworkCore;
 namespace CarRental.Api.Shared.Security;
-public sealed class SessionTokenValidator(AppDbContext db, IClock clock)
+public sealed class SessionTokenValidator(AppDbContext db, IClock clock, IAccountEligibilityService eligibility)
 {
     public async Task ValidateAsync(TokenValidatedContext context)
     {
@@ -26,21 +26,11 @@ public sealed class SessionTokenValidator(AppDbContext db, IClock clock)
         var session = await db.AuthSessions.AsNoTracking().SingleOrDefaultAsync(x => x.Id == sessionId && x.AccountId == accountId, ct);
         if (session is null || session.RevokedAt is not null || session.ExpiresAt <= now || session.SecurityVersion != securityVersion)
         { context.Fail("Session is expired or revoked."); return; }
-        var roles = await (from ur in db.Set<IdentityUserRole<Guid>>()
-                           join role in db.Roles on ur.RoleId equals role.Id
-                           where ur.UserId == accountId select role.Name).ToListAsync(ct);
-        // Never trust stale role claims from the token.
+        // Re-evaluate documents, grants and expiry on every protected request.
+        var current = await eligibility.GetAccountSummaryAsync(accountId, ct);
+        if (current.AccountStatus != AccountStatus.Active || current.EffectiveRoles.Count == 0)
+        { context.Fail("Account is inactive or has invalid role configuration."); return; }
         foreach (var claim in identity.FindAll(AuthClaimNames.Role).ToArray()) identity.RemoveClaim(claim);
-        if (roles.Contains(RoleNames.Admin))
-        {
-            if (roles.Count != 1) { context.Fail("Invalid admin role configuration."); return; }
-            identity.AddClaim(new Claim(AuthClaimNames.Role, RoleNames.Admin));
-        }
-        else if (account.VerificationStatus == VerificationStatus.Verified && roles.Contains(RoleNames.Renter))
-        {
-            identity.AddClaim(new Claim(AuthClaimNames.Role, RoleNames.Renter));
-            if (roles.Contains(RoleNames.VehicleOwner)) identity.AddClaim(new Claim(AuthClaimNames.Role, RoleNames.VehicleOwner));
-        }
-        else identity.AddClaim(new Claim(AuthClaimNames.Role, RoleNames.Guest));
+        foreach (var role in current.EffectiveRoles) identity.AddClaim(new Claim(AuthClaimNames.Role, role));
     }
 }
