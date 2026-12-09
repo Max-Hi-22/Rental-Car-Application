@@ -2,6 +2,7 @@ using CarRental.Api.Modules.Account.Domain;
 using CarRental.Api.Modules.Booking.Application;
 using CarRental.Api.Modules.Promotion.Application.Definition;
 using CarRental.Api.Modules.Vehicle.Application;
+using CarRental.Api.Modules.Statistics.Application;
 using CarRental.Api.Shared.Contracts;
 using CarRental.Api.Shared.Errors;
 using CarRental.Api.Shared.Persistence;
@@ -129,6 +130,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddBookingModule();
 builder.Services.AddPromotionDefinitionModule();
 builder.Services.AddVehicleModule();
+builder.Services.AddStatisticsModule();
 
 var app = builder.Build();
 
