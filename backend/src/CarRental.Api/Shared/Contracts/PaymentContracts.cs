@@ -24,6 +24,9 @@ public interface IPaymentBookingService
 {
     Task InitializeObligationsAsync(BookingFinancialSnapshotDto snapshot, CancellationToken cancellationToken);
     Task<PaymentSummaryDto> GetPaymentSummaryAsync(Guid bookingId, CancellationToken cancellationToken);
+    // Read-only financial gate. False only when all financial obligations are known to be closed.
+    // Joins an existing transaction; the payment lock must follow account/vehicle/booking locks.
+    Task<bool> HasOpenFinancialObligationsAsync(Guid bookingId, CancellationToken cancellationToken);
     Task<ReconciliationResultDto> ReconcileAdvanceAsync(Guid bookingId, CancellationToken cancellationToken);
     Task ApplyBookingPaymentDecisionAsync(PaymentApplicationDecisionDto decision, CancellationToken cancellationToken);
     Task ProcessCancellationAsync(BookingCancellationInstructionDto instruction, CancellationToken cancellationToken);
