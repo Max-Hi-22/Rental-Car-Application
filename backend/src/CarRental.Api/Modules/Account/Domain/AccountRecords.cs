@@ -6,6 +6,7 @@ public sealed class AccountActionToken
     public Guid AccountId { get; set; }
     public string Purpose { get; set; } = "";
     public byte[] TokenHash { get; set; } = [];
+    public int FailedAttempts { get; set; }
     public string? PendingEmail { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? UsedAt { get; set; }

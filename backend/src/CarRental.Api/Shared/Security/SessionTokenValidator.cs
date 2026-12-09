@@ -20,7 +20,7 @@ public sealed class SessionTokenValidator(AppDbContext db, IClock clock, IAccoun
         var account = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == accountId, ct);
         var now = clock.UtcNow;
         if (account is null || account.AccountStatus != AccountStatus.Active ||
-            !account.EmailConfirmed || account.SecurityVersion != securityVersion ||
+            account.SecurityVersion != securityVersion ||
             (account.LockoutEnd.HasValue && account.LockoutEnd.Value > now))
         { context.Fail("Account is inactive or session revoked."); return; }
         var session = await db.AuthSessions.AsNoTracking().SingleOrDefaultAsync(x => x.Id == sessionId && x.AccountId == accountId, ct);

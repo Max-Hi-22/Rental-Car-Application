@@ -11,6 +11,6 @@ public sealed class AccountMailSink(IWebHostEnvironment environment,IConfigurati
     public async Task DeliverAsync(string email,string purpose,string token,CancellationToken ct)
     {
         RequireEnabled();Directory.CreateDirectory(DirectoryPath);
-        await File.WriteAllTextAsync(Path.Combine(DirectoryPath,$"{Guid.NewGuid():N}.txt"),$"DEVELOPMENT ONLY\nTo: {email}\nPurpose: {purpose}\nToken: {token}\nExpires in 30 minutes.\n",ct);
+        await File.WriteAllTextAsync(Path.Combine(DirectoryPath,$"{Guid.NewGuid():N}.txt"),$"DEVELOPMENT ONLY\nTo: {email}\nPurpose: {purpose}\nToken: {token}\nExpires in {(purpose=="EMAIL_VERIFY"?5:30)} minutes.\n",ct);
     }
 }

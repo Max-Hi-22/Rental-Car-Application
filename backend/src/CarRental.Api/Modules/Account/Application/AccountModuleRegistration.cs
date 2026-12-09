@@ -10,7 +10,7 @@ public static class AccountModuleRegistration
     {
         services.AddScoped<AccountEligibilityService>();
         services.AddScoped<IAccountEligibilityService>(sp=>sp.GetRequiredService<AccountEligibilityService>());
-        services.AddScoped<AccountStateWriter>();services.AddScoped<AccountAuthService>();services.AddScoped<AccountManagementService>();services.AddScoped<AccountMailSink>();services.AddScoped<AccountFileStorage>();
+        services.AddScoped<AccountStateWriter>();services.AddScoped<AccountAuthService>();services.AddScoped<AccountManagementService>();services.AddScoped<AccountMailSink>();services.AddScoped<IAccountEmailSender,AccountEmailSender>();services.AddScoped<AccountFileStorage>();
         services.AddScoped<DemoAdminSeeder>();services.AddDataProtection();services.AddHostedService<AccountExpiryWorker>();
         services.Configure<IdentityOptions>(options=>{options.Password.RequireDigit=true;options.Password.RequireLowercase=false;options.Password.RequireUppercase=false;options.Password.RequireNonAlphanumeric=false;options.Password.RequiredLength=8;});
         services.AddAntiforgery(options=>{options.HeaderName="X-CSRF-Token";options.Cookie.Name="__Host-CarRentalCsrf";options.Cookie.Path="/";options.Cookie.HttpOnly=true;options.Cookie.SecurePolicy=CookieSecurePolicy.Always;options.Cookie.SameSite=SameSiteMode.Lax;});

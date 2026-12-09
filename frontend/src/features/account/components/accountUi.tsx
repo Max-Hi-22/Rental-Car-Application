@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from './useAuth'
+import { accountError } from './accountErrors'
 export const panel = 'space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm'
 export const field = 'mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2'
 export const button = 'rounded-lg bg-blue-700 px-4 py-2 text-white disabled:opacity-50'
@@ -20,7 +21,7 @@ export function useAction() {
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [message, setMessage] = useState('')
   async function run(action: () => Promise<unknown>, success = 'Thành công.') {
     setBusy(true);setError('');setMessage('')
-    try { await action();setMessage(success) } catch(e) {setError(e instanceof Error ? e.message : 'Yêu cầu thất bại.')} finally {setBusy(false)}
+    try { await action();setMessage(success) } catch(e) {setError(accountError(e))} finally {setBusy(false)}
   }
   return { busy, error, message, run }
 }
@@ -31,7 +32,7 @@ export function ActionForm({ children, label, onSubmit, success }: { children: R
 }
 export function Loaded<T>({ load, children }: { load: () => Promise<T>; children: (data: T, reload: () => void) => ReactNode }) {
   const [state, setState] = useState<{ data?: T; error?: string }>({}); const [revision,setRevision]=useState(0)
-  useEffect(() => { let active=true;void load().then(data=>{if(active)setState({data})},e=>{if(active)setState({error:e instanceof Error?e.message:'Không thể tải.'})});return()=>{active=false} },[load,revision])
+  useEffect(() => { let active=true;void load().then(data=>{if(active)setState({data})},e=>{if(active)setState({error:accountError(e,'Không thể tải.')})});return()=>{active=false} },[load,revision])
   const reload=()=>{setState({});setRevision(x=>x+1)}
   if(state.error)return <section className={panel}><ErrorNotice text={state.error}/><button className={secondary} onClick={reload}>Thử lại</button><Link className="ml-3 underline" to="/login">Đăng nhập</Link></section>
   if(!('data' in state))return <p role="status">Đang tải…</p>

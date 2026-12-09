@@ -18,7 +18,7 @@ public sealed class AccountEligibilityService(AppDbContext db,IClock clock):IAcc
         var grants=await (from ur in db.Set<IdentityUserRole<Guid>>().AsNoTracking() join role in db.Roles.AsNoTracking() on ur.RoleId equals role.Id where ur.UserId==id select role.Name!).ToListAsync(ct);
         var documents=await db.Set<IdentityDocument>().AsNoTracking().Where(x=>x.AccountId==id&&x.IsCurrent).ToListAsync(ct);
         var verification=AccountPolicy.Verification(user,documents,clock.UtcNow);
-        return new(user,grants,documents,verification,AccountPolicy.EffectiveRoles(user.AccountStatus,verification,grants));
+        return new(user,grants,documents,verification,AccountPolicy.EffectiveRoles(user.AccountStatus,verification,grants,user.EmailConfirmed));
     }
     public async Task<AccountState> RequireAsync(Guid id,CancellationToken ct)=>await ReadAsync(id,ct)??throw new BusinessException("ACCOUNT_NOT_FOUND",404);
     public async Task<AccountProfileDto> ProfileAsync(Guid id,CancellationToken ct)

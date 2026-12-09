@@ -13,6 +13,7 @@ public sealed class ActionTokenConfiguration : IEntityTypeConfiguration<AccountA
         e.Property(x=>x.AccountId).HasColumnName("account_id");
         e.Property(x=>x.Purpose).HasColumnName("purpose").HasMaxLength(32).IsUnicode(false);
         e.Property(x=>x.TokenHash).HasColumnName("token_hash").HasColumnType("binary(32)");
+        e.Property(x=>x.FailedAttempts).HasColumnName("failed_attempts").HasDefaultValue(0);
         e.Property(x=>x.PendingEmail).HasColumnName("pending_email").HasMaxLength(254);
         e.Property(x=>x.ExpiresAt).HasColumnName("expires_at");
         e.Property(x=>x.UsedAt).HasColumnName("used_at");

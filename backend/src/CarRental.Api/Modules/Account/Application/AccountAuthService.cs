@@ -15,7 +15,7 @@ public sealed record RegisterAccountRequest(string Email,string Password,string 
 public sealed record LoginAccountRequest(string Email,string Password);
 public sealed record SessionIssue(AuthSessionDto Session,string RefreshToken,DateTimeOffset RefreshExpiresAt);
 public sealed class AccountAuthService(AppDbContext db,UserManager<ApplicationUser> users,IUnitOfWork uow,ISharedLock locks,IClock clock,
-    IConfiguration config,AccountEligibilityService eligibility,AccountStateWriter stateWriter,AccountMailSink mail)
+    IConfiguration config,AccountEligibilityService eligibility,AccountStateWriter stateWriter,IAccountEmailSender mail)
 {
     private const string Verify="EMAIL_VERIFY", Reset="PASSWORD_RESET", ChangeEmail="EMAIL_CHANGE";
     private async Task LockAccount(Guid id,CancellationToken ct)=>await locks.AcquireAsync($"account:{id:D}",ct);
@@ -27,7 +27,9 @@ public sealed class AccountAuthService(AppDbContext db,UserManager<ApplicationUs
     {
         var encoded=config["Jwt:SigningKeyBase64"];
         if(string.IsNullOrWhiteSpace(encoded))throw new BusinessException("AUTH_NOT_CONFIGURED",503);
-        var bytes=Convert.FromBase64String(encoded);
+        byte[] bytes;
+        try { bytes=Convert.FromBase64String(encoded); }
+        catch(FormatException) { throw new BusinessException("AUTH_NOT_CONFIGURED",503); }
         if(bytes.Length<32)throw new BusinessException("AUTH_NOT_CONFIGURED",503);
         return bytes;
     }
@@ -35,10 +37,15 @@ public sealed class AccountAuthService(AppDbContext db,UserManager<ApplicationUs
     {
         var now=clock.UtcNow;
         if(await db.Set<AccountActionToken>().AnyAsync(x=>x.AccountId==u.Id&&x.Purpose==purpose&&x.CreatedAt>now.AddSeconds(-60),ct))return null;
+        // Bound issuance per account as well as per-IP middleware limits.
+        if(await db.Set<AccountActionToken>().CountAsync(x=>x.AccountId==u.Id&&x.Purpose==purpose&&x.CreatedAt>now.AddMinutes(-15),ct)>=5)return null;
         var old=await db.Set<AccountActionToken>().Where(x=>x.AccountId==u.Id&&x.Purpose==purpose&&x.UsedAt==null).ToListAsync(ct);
         foreach(var token in old)token.UsedAt=now;
-        var raw=AccountPolicy.NewToken();db.Add(new AccountActionToken{AccountId=u.Id,Purpose=purpose,TokenHash=AccountPolicy.Hash(raw),PendingEmail=pending,CreatedAt=now,ExpiresAt=now.AddMinutes(30)});
-        return raw;
+        var item=new AccountActionToken{AccountId=u.Id,Purpose=purpose,PendingEmail=pending,CreatedAt=now,ExpiresAt=now.AddMinutes(30)};
+        var raw=purpose==Verify?EmailOtpPolicy.Generate():AccountPolicy.NewToken();
+        if(purpose==Verify){item.ExpiresAt=now+EmailOtpPolicy.Lifetime;item.TokenHash=EmailOtpPolicy.Hash(SigningKey(),item.Id,u.Id,raw);}
+        else item.TokenHash=AccountPolicy.Hash(raw);
+        db.Add(item);return raw;
     }
     public async Task<AccountProfileDto> RegisterAsync(RegisterAccountRequest request,CancellationToken ct)
     {
@@ -52,7 +59,9 @@ public sealed class AccountAuthService(AppDbContext db,UserManager<ApplicationUs
             var raw=await CreateActionAsync(u,Verify,null,token);await stateWriter.RecordAsync(u,null,"ACCOUNT_REGISTERED",token,false);
             return (u.Id,Raw:raw!);
         },ct);
-        await mail.DeliverAsync(email,Verify,result.Raw,ct);return await eligibility.ProfileAsync(result.Id,ct);
+        try { await mail.DeliverAsync(email,Verify,result.Raw,ct); }
+        catch(BusinessException e) when(e.Code=="EMAIL_DELIVERY_UNAVAILABLE") { throw new BusinessException("ACCOUNT_CREATED_EMAIL_DELIVERY_FAILED",503); }
+        return await eligibility.ProfileAsync(result.Id,ct);
     }
     public async Task RequestActionAsync(string email,string purpose,CancellationToken ct)
     {
@@ -65,7 +74,11 @@ public sealed class AccountAuthService(AppDbContext db,UserManager<ApplicationUs
                 (purpose==Verify&&current.EmailConfirmed)||(purpose==Reset&&!current.EmailConfirmed))return (Raw:(string?)null,Email:email);
             return (Raw:await CreateActionAsync(current,purpose,null,token),Email:current.Email!);
         },ct);
-        if(result.Raw!=null)await mail.DeliverAsync(result.Email,purpose,result.Raw,ct);
+        // Same public response for unknown accounts, throttled requests and delivery failure.
+        // Sender logs a sanitized operational warning; never expose account existence here.
+        if(result.Raw!=null)
+            try { await mail.DeliverAsync(result.Email,purpose,result.Raw,ct); }
+            catch(BusinessException e) when(e.Code=="EMAIL_DELIVERY_UNAVAILABLE") { }
     }
     public async Task RequestEmailChangeAsync(Guid id,string newEmail,string? password,CancellationToken ct)
     {
@@ -78,9 +91,28 @@ public sealed class AccountAuthService(AppDbContext db,UserManager<ApplicationUs
         },ct);
         if(raw!=null)await mail.DeliverAsync(newEmail,ChangeEmail,raw,ct);
     }
+    public async Task VerifyEmailAsync(string email,string code,CancellationToken ct)
+    {
+        email=AccountPolicy.Email(email);
+        if(!EmailOtpPolicy.IsCode(code))throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
+        var key=SigningKey();
+        var candidate=await users.FindByEmailAsync(email);
+        if(candidate is null)throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
+        var id=candidate.Id;db.ChangeTracker.Clear();
+        var verified=await uow.ExecuteAsync(async token=>{
+            await LockAccount(id,token);var u=await User(id,token);
+            if(u.AccountStatus!=AccountStatus.Active||u.EmailConfirmed||!string.Equals(u.Email,email,StringComparison.OrdinalIgnoreCase))return false;
+            var action=await db.Set<AccountActionToken>().Where(x=>x.AccountId==id&&x.Purpose==Verify).OrderByDescending(x=>x.CreatedAt).ThenByDescending(x=>x.Id).FirstOrDefaultAsync(token);
+            if(action is null||!EmailOtpPolicy.TryConsume(action,code,key,clock.UtcNow))return false;
+            u.EmailConfirmed=true;Check(await users.UpdateAsync(u));
+            await stateWriter.RecordAsync(u,u.Id,"EMAIL_VERIFY_COMPLETED",token);return true;
+        },ct);
+        // Throw only after commit so a wrong code consumes one attempt permanently.
+        if(!verified)throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
+    }
     public async Task ConsumeAsync(string raw,string purpose,string? newPassword,CancellationToken ct)
     {
-        if(raw.Length!=64)throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
+        if((purpose!=Reset&&purpose!=ChangeEmail)||raw.Length!=64)throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
         if(purpose==Reset)AccountPolicy.Password(newPassword??"");
         var hash=AccountPolicy.Hash(raw);
         var candidate=await db.Set<AccountActionToken>().AsNoTracking().SingleOrDefaultAsync(x=>x.TokenHash==hash&&x.Purpose==purpose,ct)??throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
@@ -89,8 +121,7 @@ public sealed class AccountAuthService(AppDbContext db,UserManager<ApplicationUs
             await LockAccount(candidate.AccountId,token);
             var t=await db.Set<AccountActionToken>().SingleAsync(x=>x.Id==candidate.Id,token);var u=await User(t.AccountId,token);
             if(t.UsedAt!=null||t.ExpiresAt<=clock.UtcNow||u.AccountStatus!=AccountStatus.Active)throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
-            if(purpose==Verify){u.EmailConfirmed=true;Check(await users.UpdateAsync(u));}
-            else if(purpose==Reset){Check(await users.ResetPasswordAsync(u,await users.GeneratePasswordResetTokenAsync(u),newPassword!));await stateWriter.RevokeAsync(u,token);
+            if(purpose==Reset){Check(await users.ResetPasswordAsync(u,await users.GeneratePasswordResetTokenAsync(u),newPassword!));await stateWriter.RevokeAsync(u,token);
                 var stale=await db.Set<AccountActionToken>().Where(x=>x.AccountId==u.Id&&x.Id!=t.Id&&x.UsedAt==null).ToListAsync(token);foreach(var item in stale)item.UsedAt=clock.UtcNow;
             }
             else if(purpose==ChangeEmail){
@@ -131,7 +162,6 @@ public sealed class AccountAuthService(AppDbContext db,UserManager<ApplicationUs
             await LockAccount(id,token);var u=await User(id,token);
             if(u.AccountStatus!=AccountStatus.Active||u.LockoutEnd>clock.UtcNow||!string.Equals(u.Email,email,StringComparison.OrdinalIgnoreCase))return null;
             if(!await users.CheckPasswordAsync(u,request.Password)){Check(await users.AccessFailedAsync(u));return null;}
-            if(!u.EmailConfirmed)throw new BusinessException("EMAIL_NOT_VERIFIED",403);
             Check(await users.ResetAccessFailedCountAsync(u));var raw=AccountPolicy.NewToken();var session=NewSession(u,Guid.NewGuid(),clock.UtcNow.AddDays(7),raw);db.AuthSessions.Add(session);await db.SaveChangesAsync(token);
             return await IssueAsync(u,session,raw,token);
         },ct);
@@ -147,7 +177,7 @@ public sealed class AccountAuthService(AppDbContext db,UserManager<ApplicationUs
                 if(old.ReplacedBySessionId!=null){var family=await db.AuthSessions.Where(x=>x.FamilyId==old.FamilyId&&x.AccountId==u.Id&&x.RevokedAt==null).ToListAsync(token);foreach(var s in family)s.RevokedAt=now;}
                 return null;
             }
-            if(old.ExpiresAt<=now||old.SecurityVersion!=u.SecurityVersion||u.AccountStatus!=AccountStatus.Active||!u.EmailConfirmed||u.LockoutEnd>now)return null;
+            if(old.ExpiresAt<=now||old.SecurityVersion!=u.SecurityVersion||u.AccountStatus!=AccountStatus.Active||u.LockoutEnd>now)return null;
             var next=AccountPolicy.NewToken();var session=NewSession(u,old.FamilyId,old.ExpiresAt,next);db.AuthSessions.Add(session);await db.SaveChangesAsync(token);
             old.RevokedAt=now;old.LastUsedAt=now;old.ReplacedBySessionId=session.Id;return await IssueAsync(u,session,next,token);
         },ct);

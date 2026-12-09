@@ -42,9 +42,10 @@ public static class AccountPolicy
         if(ValidDocument(id,day,false)&&ValidDocument(license,day,true)&&Adult(user.DateOfBirth,day)&&LicenseEligible(license!.LicenseCategory,"SEDAN")) return VerificationStatus.Verified;
         return docs.Any(x=>x.IsCurrent&&x.DocumentType!=IdentityDocumentType.Selfie)?VerificationStatus.Pending:VerificationStatus.Unverified;
     }
-    public static string[] EffectiveRoles(AccountStatus status,VerificationStatus verification,IReadOnlyCollection<string> grants)
+    public static string[] EffectiveRoles(AccountStatus status,VerificationStatus verification,IReadOnlyCollection<string> grants,bool emailConfirmed=true)
     {
         if(status!=AccountStatus.Active) return [];
+        if(!emailConfirmed) return [RoleNames.Guest];
         if(grants.Contains(RoleNames.Admin)) return grants.Count==1?[RoleNames.Admin]:[];
         if(verification!=VerificationStatus.Verified||!grants.Contains(RoleNames.Renter))return [RoleNames.Guest];
         return grants.Contains(RoleNames.VehicleOwner)?[RoleNames.Renter,RoleNames.VehicleOwner]:[RoleNames.Renter];
