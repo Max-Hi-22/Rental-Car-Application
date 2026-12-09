@@ -8,7 +8,7 @@ public sealed class PaymentSession
     public Guid PaymentId { get; set; }
     public Guid BookingId { get; set; }
     public PaymentMethod PaymentMethod { get; set; }
-    public string MerchantReference { get; set; } = string.Empty;   // unique, tối đa 100 ký tự
+    public string MerchantReference { get; set; } = string.Empty;   // unique, max 100 characters
     public long ExpectedAmount { get; set; }
     public PaymentSessionStatus SessionStatus { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
