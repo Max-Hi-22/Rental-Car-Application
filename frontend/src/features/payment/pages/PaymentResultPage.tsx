@@ -25,12 +25,11 @@ export function PaymentResultPage() {
   const [loading, setLoading] = useState(Boolean(sessionId))
   const [error, setError] = useState('')
 
-  const loadResult = useCallback(async () => {
-    if (!sessionId) return
+  const fetchResult = useCallback(async (id: string) => {
     setLoading(true)
     setError('')
     try {
-      const currentSession = await paymentApi.getSession(sessionId)
+      const currentSession = await paymentApi.getSession(id)
       setSession(currentSession)
       const currentSummary = await paymentApi.getSummary(currentSession.bookingId)
       setSummary(currentSummary)
@@ -39,11 +38,33 @@ export function PaymentResultPage() {
     } finally {
       setLoading(false)
     }
-  }, [sessionId])
+  }, [])
 
   useEffect(() => {
-    void loadResult()
-  }, [loadResult])
+    if (!sessionId) return
+    let active = true
+    Promise.resolve().then(async () => {
+      if (!active) return
+      setLoading(true)
+      setError('')
+      try {
+        const currentSession = await paymentApi.getSession(sessionId)
+        if (!active) return
+        setSession(currentSession)
+        const currentSummary = await paymentApi.getSummary(currentSession.bookingId)
+        if (!active) return
+        setSummary(currentSummary)
+      } catch (e) {
+        if (!active) return
+        setError(paymentErrorText(e))
+      } finally {
+        if (active) setLoading(false)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [sessionId])
 
   if (!sessionId) {
     return (
@@ -113,7 +134,12 @@ export function PaymentResultPage() {
               <Link className={button} to={`/my-bookings/${session.bookingId}`}>
                 Xem chi tiết chuyến thuê
               </Link>
-              <button type="button" className={secondary} disabled={loading} onClick={() => void loadResult()}>
+              <button
+                type="button"
+                className={secondary}
+                disabled={loading}
+                onClick={() => void fetchResult(sessionId)}
+              >
                 Kiểm tra lại trạng thái
               </button>
               <Link className={secondary} to="/payments/my-transactions">

@@ -40,6 +40,7 @@ export function BookingPaymentPanel({
   onPaymentUpdated,
 }: BookingPaymentPanelProps) {
   const [summary, setSummary] = useState<PaymentSummaryDto>(initialSummary)
+  const [syncedBookingId, setSyncedBookingId] = useState(bookingId)
   const [transactions, setTransactions] = useState<PaymentTransactionDto[]>([])
   const [refunds, setRefunds] = useState<RefundDto[]>([])
   const [remainingMethod, setRemainingMethod] = useState<PaymentMethod>('VNPAY')
@@ -49,11 +50,9 @@ export function BookingPaymentPanel({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  useEffect(() => {
-    setSummary(initialSummary)
-  }, [initialSummary])
+  const currentSummary = syncedBookingId === bookingId ? summary : initialSummary
 
-  const loadPaymentDetails = useCallback(async () => {
+  const refreshPaymentDetails = useCallback(async () => {
     setLoadingDetails(true)
     try {
       const [latestSummary, txPage, refundPage] = await Promise.all([
@@ -61,6 +60,7 @@ export function BookingPaymentPanel({
         paymentApi.getBookingTransactions(bookingId, 1),
         paymentApi.getBookingRefunds(bookingId, 1),
       ])
+      setSyncedBookingId(bookingId)
       setSummary(latestSummary)
       setTransactions(txPage.items)
       setRefunds(refundPage.items)
@@ -72,8 +72,32 @@ export function BookingPaymentPanel({
   }, [bookingId])
 
   useEffect(() => {
-    void loadPaymentDetails()
-  }, [loadPaymentDetails])
+    let active = true
+    Promise.resolve().then(async () => {
+      if (!active) return
+      setLoadingDetails(true)
+      try {
+        const [latestSummary, txPage, refundPage] = await Promise.all([
+          paymentApi.getSummary(bookingId),
+          paymentApi.getBookingTransactions(bookingId, 1),
+          paymentApi.getBookingRefunds(bookingId, 1),
+        ])
+        if (!active) return
+        setSyncedBookingId(bookingId)
+        setSummary(latestSummary)
+        setTransactions(txPage.items)
+        setRefunds(refundPage.items)
+      } catch (e) {
+        if (!active) return
+        setError(paymentErrorText(e))
+      } finally {
+        if (active) setLoadingDetails(false)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [bookingId])
 
   // Poll simulated cash session until the background worker confirms it.
   useEffect(() => {
@@ -88,7 +112,7 @@ export function BookingPaymentPanel({
           if (updated.sessionStatus !== 'PENDING') {
             window.clearInterval(timer)
             setNotice('Thanh toán tiền mặt mô phỏng đã được xác nhận.')
-            await loadPaymentDetails()
+            await refreshPaymentDetails()
             onPaymentUpdated()
           }
         } catch {
@@ -98,7 +122,7 @@ export function BookingPaymentPanel({
     }, 1500)
 
     return () => window.clearInterval(timer)
-  }, [activeSession, loadPaymentDetails, onPaymentUpdated])
+  }, [activeSession, refreshPaymentDetails, onPaymentUpdated])
 
   async function handlePayAdvance() {
     setBusy(true)
@@ -140,10 +164,11 @@ export function BookingPaymentPanel({
 
   const canPayAdvance =
     isRenter &&
-    (allowedActions.includes('PAY_ADVANCE') || summary.eligiblePaymentKinds.includes('ADVANCE'))
+    (allowedActions.includes('PAY_ADVANCE') || currentSummary.eligiblePaymentKinds.includes('ADVANCE'))
   const canPayRemaining =
     isRenter &&
-    (allowedActions.includes('PAY_REMAINING') || summary.eligiblePaymentKinds.includes('REMAINING'))
+    (allowedActions.includes('PAY_REMAINING') ||
+      currentSummary.eligiblePaymentKinds.includes('REMAINING'))
 
   return (
     <section className={panel}>
@@ -153,7 +178,7 @@ export function BookingPaymentPanel({
           type="button"
           className={secondary}
           disabled={loadingDetails || busy}
-          onClick={() => void loadPaymentDetails()}
+          onClick={() => void refreshPaymentDetails()}
         >
           Làm mới thanh toán
         </button>
@@ -170,45 +195,50 @@ export function BookingPaymentPanel({
         <div>
           <dt className="text-slate-500">Trạng thái thanh toán</dt>
           <dd className="font-semibold">
-            {overallPaymentStatusText[summary.paymentStatus] ?? summary.paymentStatus}
+            {overallPaymentStatusText[currentSummary.paymentStatus] ?? currentSummary.paymentStatus}
           </dd>
         </div>
         <div>
           <dt className="text-slate-500">Đã thanh toán ứng trước</dt>
           <dd className="font-semibold">
-            {formatMoney(summary.appliedAdvanceAmount)} / {formatMoney(summary.advancePaymentAmount)}
+            {formatMoney(currentSummary.appliedAdvanceAmount)} / {formatMoney(currentSummary.advancePaymentAmount)}
           </dd>
         </div>
         <div>
           <dt className="text-slate-500">Đã thanh toán còn lại</dt>
           <dd className="font-semibold">
-            {formatMoney(summary.appliedRemainingAmount)} / {formatMoney(summary.remainingRentalFee)}
+            {formatMoney(currentSummary.appliedRemainingAmount)} / {formatMoney(currentSummary.remainingRentalFee)}
           </dd>
         </div>
         <div>
           <dt className="text-slate-500">Còn phải thanh toán</dt>
-          <dd className="font-semibold text-blue-700">{formatMoney(summary.outstandingAmount)}</dd>
+          <dd className="font-semibold text-blue-700">{formatMoney(currentSummary.outstandingAmount)}</dd>
         </div>
         <div>
           <dt className="text-slate-500">Phí hủy / Đã hoàn</dt>
           <dd className="font-semibold">
-            {formatMoney(summary.cancellationFeeAmount)} / {formatMoney(summary.refundAmount)}
+            {formatMoney(currentSummary.cancellationFeeAmount)} / {formatMoney(currentSummary.refundAmount)}
           </dd>
         </div>
         <div>
           <dt className="text-slate-500">Đang chờ hoàn</dt>
-          <dd className="font-semibold">{formatMoney(summary.refundPendingAmount)}</dd>
+          <dd className="font-semibold">{formatMoney(currentSummary.refundPendingAmount)}</dd>
         </div>
       </dl>
 
-      {summary.remainingDueAt && summary.appliedRemainingAmount < summary.remainingRentalFee && (
-        <p className={`text-sm ${summary.remainingOverdue ? 'font-semibold text-red-700' : 'text-slate-600'}`}>
-          Thời điểm phát sinh khoản còn lại: {formatDateTime(summary.remainingDueAt)}
-          {summary.remainingOverdue ? ' · Đã quá hạn thanh toán (72 giờ).' : ''}
-        </p>
-      )}
+      {currentSummary.remainingDueAt &&
+        currentSummary.appliedRemainingAmount < currentSummary.remainingRentalFee && (
+          <p
+            className={`text-sm ${
+              currentSummary.remainingOverdue ? 'font-semibold text-red-700' : 'text-slate-600'
+            }`}
+          >
+            Thời điểm phát sinh khoản còn lại: {formatDateTime(currentSummary.remainingDueAt)}
+            {currentSummary.remainingOverdue ? ' · Đã quá hạn thanh toán (72 giờ).' : ''}
+          </p>
+        )}
 
-      {summary.hasUnresolvedTransactions && (
+      {currentSummary.hasUnresolvedTransactions && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           Đang có giao dịch hoặc yêu cầu hoàn tiền chưa chốt kết quả cuối cùng.
         </p>
@@ -221,7 +251,7 @@ export function BookingPaymentPanel({
             <div>
               <h3 className="font-semibold text-blue-950">Thanh toán tiền cọc ứng trước (40%)</h3>
               <p className="text-sm text-blue-900">
-                Số tiền cần thanh toán: <strong>{formatMoney(summary.advancePaymentAmount)}</strong> qua cổng VNPAY.
+                Số tiền cần thanh toán: <strong>{formatMoney(currentSummary.advancePaymentAmount)}</strong> qua cổng VNPAY.
               </p>
             </div>
             <button type="button" className={button} disabled={busy} onClick={() => void handlePayAdvance()}>
@@ -236,7 +266,7 @@ export function BookingPaymentPanel({
         <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
           <h3 className="font-semibold text-blue-950">Thanh toán phần còn lại (60%)</h3>
           <p className="text-sm text-blue-900">
-            Số tiền cần thanh toán: <strong>{formatMoney(summary.remainingRentalFee)}</strong>
+            Số tiền cần thanh toán: <strong>{formatMoney(currentSummary.remainingRentalFee)}</strong>
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-sm">

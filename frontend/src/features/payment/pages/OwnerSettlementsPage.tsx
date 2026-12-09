@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../../../shared/components/EmptyState'
 import { ErrorState } from '../../../shared/components/ErrorState'
@@ -32,22 +32,27 @@ export function OwnerSettlementsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const res = await paymentApi.getOwnerSettlements({ ...appliedFilters, page })
-      setData(res)
-    } catch (e) {
-      setError(paymentErrorText(e))
-    } finally {
-      setLoading(false)
+  useEffect(() => {
+    let active = true
+    Promise.resolve().then(async () => {
+      if (!active) return
+      setLoading(true)
+      setError('')
+      try {
+        const res = await paymentApi.getOwnerSettlements({ ...appliedFilters, page })
+        if (!active) return
+        setData(res)
+      } catch (e) {
+        if (!active) return
+        setError(paymentErrorText(e))
+      } finally {
+        if (active) setLoading(false)
+      }
+    })
+    return () => {
+      active = false
     }
   }, [appliedFilters, page])
-
-  useEffect(() => {
-    void load()
-  }, [load])
 
   return (
     <main className="mx-auto max-w-6xl space-y-5 p-6">
@@ -146,7 +151,10 @@ export function OwnerSettlementsPage() {
                       </dd>
                     </div>
                   </dl>
-                  <Link className="inline-block text-sm font-medium text-blue-700 underline" to={`/owner/bookings/${item.bookingId}`}>
+                  <Link
+                    className="inline-block text-sm font-medium text-blue-700 underline"
+                    to={`/owner/bookings/${item.bookingId}`}
+                  >
                     Xem chi tiết chuyến thuê
                   </Link>
                 </article>

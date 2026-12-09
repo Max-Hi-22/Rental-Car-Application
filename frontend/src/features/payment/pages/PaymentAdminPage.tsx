@@ -48,6 +48,7 @@ export function PaymentAdminPage() {
   const [txMethod, setTxMethod] = useState<PaymentMethod | ''>('')
   const [txData, setTxData] = useState<PagedDto<PaymentTransactionDto> | null>(null)
   const [txLoading, setTxLoading] = useState(false)
+  const [txRevision, setTxRevision] = useState(0)
 
   // Refunds state
   const [rfPage, setRfPage] = useState(1)
@@ -56,50 +57,71 @@ export function PaymentAdminPage() {
   const [rfMethod, setRfMethod] = useState<RefundMethod | ''>('')
   const [rfData, setRfData] = useState<PagedDto<RefundDto> | null>(null)
   const [rfLoading, setRfLoading] = useState(false)
+  const [rfRevision, setRfRevision] = useState(0)
 
-  const loadTransactions = useCallback(async () => {
-    setTxLoading(true)
-    setActionError('')
-    try {
-      const res = await paymentApi.adminTransactions({
-        bookingId: txBookingId.trim() || undefined,
-        status: txStatus,
-        method: txMethod,
-        page: txPage,
-      })
-      setTxData(res)
-    } catch (e) {
-      setActionError(paymentErrorText(e))
-    } finally {
-      setTxLoading(false)
+  const reloadCurrentTab = useCallback(() => {
+    if (tab === 'transactions') {
+      setTxRevision((n) => n + 1)
+    } else {
+      setRfRevision((n) => n + 1)
     }
-  }, [txBookingId, txMethod, txPage, txStatus])
-
-  const loadRefunds = useCallback(async () => {
-    setRfLoading(true)
-    setActionError('')
-    try {
-      const res = await paymentApi.adminRefunds({
-        bookingId: rfBookingId.trim() || undefined,
-        status: rfStatus,
-        method: rfMethod,
-        page: rfPage,
-      })
-      setRfData(res)
-    } catch (e) {
-      setActionError(paymentErrorText(e))
-    } finally {
-      setRfLoading(false)
-    }
-  }, [rfBookingId, rfMethod, rfPage, rfStatus])
+  }, [tab])
 
   useEffect(() => {
-    if (tab === 'transactions') {
-      void loadTransactions()
-    } else {
-      void loadRefunds()
+    if (tab !== 'transactions') return
+    let active = true
+    Promise.resolve().then(async () => {
+      if (!active) return
+      setTxLoading(true)
+      setActionError('')
+      try {
+        const res = await paymentApi.adminTransactions({
+          bookingId: txBookingId.trim() || undefined,
+          status: txStatus,
+          method: txMethod,
+          page: txPage,
+        })
+        if (!active) return
+        setTxData(res)
+      } catch (e) {
+        if (!active) return
+        setActionError(paymentErrorText(e))
+      } finally {
+        if (active) setTxLoading(false)
+      }
+    })
+    return () => {
+      active = false
     }
-  }, [tab, loadTransactions, loadRefunds])
+  }, [tab, txBookingId, txMethod, txPage, txStatus, txRevision])
+
+  useEffect(() => {
+    if (tab !== 'refunds') return
+    let active = true
+    Promise.resolve().then(async () => {
+      if (!active) return
+      setRfLoading(true)
+      setActionError('')
+      try {
+        const res = await paymentApi.adminRefunds({
+          bookingId: rfBookingId.trim() || undefined,
+          status: rfStatus,
+          method: rfMethod,
+          page: rfPage,
+        })
+        if (!active) return
+        setRfData(res)
+      } catch (e) {
+        if (!active) return
+        setActionError(paymentErrorText(e))
+      } finally {
+        if (active) setRfLoading(false)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [tab, rfBookingId, rfMethod, rfPage, rfStatus, rfRevision])
 
   async function handleReconcileBooking(e: React.FormEvent) {
     e.preventDefault()
@@ -115,7 +137,7 @@ export function PaymentAdminPage() {
           result.transactionId ? ` · Mã giao dịch: ${result.transactionId}` : ''
         }`,
       )
-      await loadTransactions()
+      setTxRevision((n) => n + 1)
     } catch (err) {
       setActionError(paymentErrorText(err))
     } finally {
@@ -132,7 +154,7 @@ export function PaymentAdminPage() {
       setActionNotice(
         `Đối soát hoàn tiền ${res.refundId}: ${refundStatusText[res.status] ?? res.status}`,
       )
-      await loadRefunds()
+      setRfRevision((n) => n + 1)
     } catch (err) {
       setActionError(paymentErrorText(err))
     } finally {
@@ -148,7 +170,7 @@ export function PaymentAdminPage() {
     try {
       await paymentApi.adminRetryRefund(refundId)
       setActionNotice(`Đã gửi lại yêu cầu hoàn tiền ${refundId}.`)
-      await loadRefunds()
+      setRfRevision((n) => n + 1)
     } catch (err) {
       setActionError(paymentErrorText(err))
     } finally {
@@ -158,7 +180,12 @@ export function PaymentAdminPage() {
 
   return (
     <main className="mx-auto max-w-6xl space-y-5 p-6">
-      <h1 className="text-2xl font-bold">Quản lý thanh toán & Hoàn tiền</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">Quản lý thanh toán & Hoàn tiền</h1>
+        <button type="button" className={secondary} onClick={reloadCurrentTab}>
+          Tải lại danh sách
+        </button>
+      </div>
 
       {actionError && <ErrorState message={actionError} />}
       {actionNotice && (
