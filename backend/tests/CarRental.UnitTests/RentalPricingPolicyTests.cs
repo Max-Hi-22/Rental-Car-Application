@@ -1,5 +1,6 @@
 using Xunit;
 using CarRental.Api.Modules.Payment.Domain;
+using CarRental.Api.Shared.Contracts.Enums;
 
 public class RentalPricingPolicyTests
 {
@@ -38,4 +39,55 @@ public class RentalPricingPolicyTests
     public void CalculateCancellationFee_WhenRateGiven_ReturnsExpected(
         long advance, int bps, long fee)
         => Assert.Equal(fee, RentalPricingPolicy.CalculateCancellationFee(advance, bps));
+    [Fact]
+    public void CalculateQuoteMoney_WhenOwnerFunded_ReturnsExpected()
+    {
+        var r = RentalPricingPolicy.CalculateQuoteMoney(2_000_000, 500_000, FundingSource.Owner);
+
+        Assert.True(r.IsValid);
+        Assert.Equal(1_500_000, r.TotalRentalFee);
+        Assert.Equal(600_000, r.AdvancePaymentAmount);
+        Assert.Equal(900_000, r.RemainingRentalFee);
+        Assert.Equal(0, r.AdminSubsidyAmount);
+        Assert.Equal(500_000, r.OwnerDiscountAmount);
+        Assert.Equal(1_500_000, r.OwnerRentalEntitlement);
+    }
+
+    [Fact]
+    public void CalculateQuoteMoney_WhenAdminFunded_EntitlementIncludesSubsidy()
+    {
+        var r = RentalPricingPolicy.CalculateQuoteMoney(2_000_000, 500_000, FundingSource.Admin);
+
+        Assert.True(r.IsValid);
+        Assert.Equal(1_500_000, r.TotalRentalFee);
+        Assert.Equal(500_000, r.AdminSubsidyAmount);
+        Assert.Equal(0, r.OwnerDiscountAmount);
+        Assert.Equal(2_000_000, r.OwnerRentalEntitlement);
+    }
+
+    [Fact]
+    public void CalculateQuoteMoney_WhenNoPromotion_AdvancePlusRemainingEqualsTotal()
+    {
+        var r = RentalPricingPolicy.CalculateQuoteMoney(1_400_001, 0, FundingSource.None);
+
+        Assert.True(r.IsValid);
+        Assert.Equal(560_000, r.AdvancePaymentAmount);
+        Assert.Equal(840_001, r.RemainingRentalFee);
+        Assert.Equal(r.TotalRentalFee, r.AdvancePaymentAmount + r.RemainingRentalFee);
+    }
+
+    [Theory]
+    [InlineData(2_000_000, 2_000_000, FundingSource.Owner, "PROMOTION_INVALID_DISCOUNT")] // total is zero
+    [InlineData(2_000_000, 2_500_000, FundingSource.Admin, "PROMOTION_INVALID_DISCOUNT")] // total is negative
+    [InlineData(2_000_000, 500_000, FundingSource.None, "PROMOTION_INVALID_DISCOUNT")]    // discount without a funding source
+    [InlineData(1, 0, FundingSource.None, "INVALID_AMOUNT")]                              // advance would be zero
+    [InlineData(1_000_000_001, 0, FundingSource.None, "INVALID_AMOUNT")]                  // above 1 billion
+    public void CalculateQuoteMoney_WhenInputInvalid_ReturnsReasonCode(
+        long baseFee, long discount, FundingSource funding, string reason)
+    {
+        var r = RentalPricingPolicy.CalculateQuoteMoney(baseFee, discount, funding);
+
+        Assert.False(r.IsValid);
+        Assert.Equal(reason, r.ReasonCode);
+    }
 }
