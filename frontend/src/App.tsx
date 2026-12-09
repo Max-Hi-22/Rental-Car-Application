@@ -2,6 +2,8 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { PublicLayout } from './app/PublicLayout'
 import { HomePage } from './features/vehicle/pages/HomePage'
 import { PendingFeaturePage } from './shared/components/PendingFeaturePage'
+import { bookingRoutes } from './features/booking/BookingRoutes'
+import { promotionDefinitionRoutes } from './features/promotion/definition/PromotionDefinitionRoutes'
 import { vehicleRoutes } from './features/vehicle/VehicleRoutes'
 
 function App() {
@@ -9,6 +11,8 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route element={<PublicLayout />}>
+          {bookingRoutes}
+          {promotionDefinitionRoutes}
           {vehicleRoutes}
 
           <Route index element={<HomePage />} />
