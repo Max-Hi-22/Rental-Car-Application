@@ -74,12 +74,7 @@ builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
 builder.Services.AddOpenApi();
 var app = builder.Build();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
-app.UseExceptionHandler(handler => handler.Run(async context =>
-{
-    context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-    await context.Response.WriteAsJsonAsync(new ApiResponse<object>(false, "Lỗi máy chủ.", null,
-        [new ApiError("INTERNAL_ERROR", null, "Không thể xử lý yêu cầu.")], context.TraceIdentifier));
-}));
+app.UseExceptionHandler(GlobalExceptionHandler.CreateOptions());
 // HTTP is retained only for the existing local public-shell test. JWT is HTTPS-only.
 app.UseAuthentication();
 app.UseAuthorization();
