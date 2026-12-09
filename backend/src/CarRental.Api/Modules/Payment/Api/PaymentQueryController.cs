@@ -35,11 +35,6 @@ public sealed class PaymentQueryController(PaymentQueryService queries) : Contro
         return Ok(Wrap(data, "Lấy lịch sử giao dịch thành công."));
     }
 
-    private bool TryGetAccountId(out Guid accountId)
-        => Guid.TryParse(User.FindFirst(AuthClaimNames.AccountId)?.Value, out accountId);
-
-    private ApiResponse<T> Wrap<T>(T data, string message)
-        => new(true, message, data, Array.Empty<ApiError>(), HttpContext.TraceIdentifier);
     [HttpGet("api/v1/owner/settlements")]
     public async Task<ActionResult<ApiResponse<PagedDto<OwnerSettlementDto>>>> GetOwnerSettlements(
         [FromQuery] SettlementStatus? status, [FromQuery] DateTimeOffset? fromDate,
@@ -52,4 +47,10 @@ public sealed class PaymentQueryController(PaymentQueryService queries) : Contro
             accountId, status, fromDate, toDate, page, pageSize, cancellationToken);
         return Ok(Wrap(data, "Lấy quyết toán thành công."));
     }
+
+    private bool TryGetAccountId(out Guid accountId)
+        => Guid.TryParse(User.FindFirst(AuthClaimNames.AccountId)?.Value, out accountId);
+
+    private ApiResponse<T> Wrap<T>(T data, string message)
+        => new(true, message, data, Array.Empty<ApiError>(), HttpContext.TraceIdentifier);
 }
