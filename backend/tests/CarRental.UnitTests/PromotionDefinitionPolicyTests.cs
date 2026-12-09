@@ -1,4 +1,4 @@
-using CarRental.Api.Modules.Booking.Application;
+using CarRental.Api.Shared.Errors;
 using CarRental.Api.Modules.Promotion.Application.Definition;
 using CarRental.Api.Shared.Contracts;
 using CarRental.Api.Shared.Contracts.Enums;
@@ -33,18 +33,18 @@ public sealed class PromotionDefinitionPolicyTests
     [InlineData(1, 0)]
     [InlineData(1, 100001)]
     [InlineData(long.MaxValue, 100000)]
-    public void InvalidExposure(long discount, int max) => Assert.Throws<BookingRequestException>(() => PromotionDefinitionPolicy.Exposure(discount, max));
+    public void InvalidExposure(long discount, int max) => Assert.Throws<BusinessException>(() => PromotionDefinitionPolicy.Exposure(discount, max));
 
     [Fact]
     public void ValidateInvalidScopeAndLimits()
     {
-        Assert.Throws<BookingRequestException>(() => PromotionDefinitionPolicy.Validate(Valid with { Scope = PromotionScope.SelectedVehicles }, false));
-        Assert.Throws<BookingRequestException>(() => PromotionDefinitionPolicy.Validate(Valid with { PerAccountLimit = 101 }, false));
-        Assert.Throws<BookingRequestException>(() => PromotionDefinitionPolicy.Validate(Valid with { MinBillableDays = 0 }, false));
-        Assert.Throws<BookingRequestException>(() => PromotionDefinitionPolicy.Validate(Valid with { EndsAt = Now }, false));
+        Assert.Throws<BusinessException>(() => PromotionDefinitionPolicy.Validate(Valid with { Scope = PromotionScope.SelectedVehicles }, false));
+        Assert.Throws<BusinessException>(() => PromotionDefinitionPolicy.Validate(Valid with { PerAccountLimit = 101 }, false));
+        Assert.Throws<BusinessException>(() => PromotionDefinitionPolicy.Validate(Valid with { MinBillableDays = 0 }, false));
+        Assert.Throws<BusinessException>(() => PromotionDefinitionPolicy.Validate(Valid with { EndsAt = Now }, false));
         var id = Guid.NewGuid();
-        Assert.Throws<BookingRequestException>(() => PromotionDefinitionPolicy.Validate(Valid with { Scope = PromotionScope.SelectedVehicles, VehicleIds = [id, id] }, false));
-        Assert.Throws<BookingRequestException>(() => PromotionDefinitionPolicy.Validate(Valid with { Code = "TẾT2026" }, false));
+        Assert.Throws<BusinessException>(() => PromotionDefinitionPolicy.Validate(Valid with { Scope = PromotionScope.SelectedVehicles, VehicleIds = [id, id] }, false));
+        Assert.Throws<BusinessException>(() => PromotionDefinitionPolicy.Validate(Valid with { Code = "TẾT2026" }, false));
     }
 
     [Fact]
@@ -84,9 +84,9 @@ public sealed class PromotionDefinitionPolicyTests
     [Fact]
     public void DeletedAndSuspendedCannotBeActivated()
     {
-        Assert.Throws<BookingRequestException>(() => PromotionDefinitionPolicy.Next(PromotionStatus.Deleted, null, PromotionAction.Activate, Now.AddDays(1), Now));
-        Assert.Throws<BookingRequestException>(() => PromotionDefinitionPolicy.Next(PromotionStatus.Suspended, PromotionStatus.Active, PromotionAction.Activate, Now.AddDays(1), Now));
-        Assert.Throws<BookingRequestException>(() => PromotionDefinitionPolicy.Next(PromotionStatus.Draft, null, PromotionAction.Activate, Now, Now));
+        Assert.Throws<BusinessException>(() => PromotionDefinitionPolicy.Next(PromotionStatus.Deleted, null, PromotionAction.Activate, Now.AddDays(1), Now));
+        Assert.Throws<BusinessException>(() => PromotionDefinitionPolicy.Next(PromotionStatus.Suspended, PromotionStatus.Active, PromotionAction.Activate, Now.AddDays(1), Now));
+        Assert.Throws<BusinessException>(() => PromotionDefinitionPolicy.Next(PromotionStatus.Draft, null, PromotionAction.Activate, Now, Now));
     }
 
     [Theory]
@@ -95,5 +95,5 @@ public sealed class PromotionDefinitionPolicyTests
     public void ReinstateRestoresPriorStatus(PromotionStatus prior) => Assert.Equal(prior, PromotionDefinitionPolicy.Next(PromotionStatus.Suspended, prior, PromotionAction.Reinstate, Now.AddDays(1), Now));
 
     [Fact]
-    public void ExpiredCannotBeReinstated() => Assert.Throws<BookingRequestException>(() => PromotionDefinitionPolicy.Next(PromotionStatus.Suspended, PromotionStatus.Active, PromotionAction.Reinstate, Now, Now));
+    public void ExpiredCannotBeReinstated() => Assert.Throws<BusinessException>(() => PromotionDefinitionPolicy.Next(PromotionStatus.Suspended, PromotionStatus.Active, PromotionAction.Reinstate, Now, Now));
 }

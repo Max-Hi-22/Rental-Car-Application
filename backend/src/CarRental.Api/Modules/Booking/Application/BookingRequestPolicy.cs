@@ -1,16 +1,13 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using CarRental.Api.Shared.Contracts;
+using CarRental.Api.Shared.Errors;
 using CarRental.Api.Shared.Contracts.Enums;
 using CarRental.Api.Modules.Booking.Domain;
 
 namespace CarRental.Api.Modules.Booking.Application;
 
-public sealed class BookingRequestException(string code, int status) : Exception(code)
-{
-    public string Code { get; } = code;
-    public int Status { get; } = status;
-}
+public sealed class BookingRequestException(string code, int status) : BusinessException(code, status);
 
 public static class BookingRequestPolicy
 {

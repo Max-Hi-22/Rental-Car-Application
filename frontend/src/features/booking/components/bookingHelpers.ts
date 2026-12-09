@@ -24,7 +24,7 @@ export function toVietnamUtc(value: string): string {
 
 // Only known pre-commit business failures unlock checkout; network and post-commit detail failures do not.
 const rejectedSubmissionCodes = new Set([
-  'QUOTE_CHANGED_OR_EXPIRED', 'PROMOTION_QUOTE_CHANGED', 'PROMOTION_QUOTA_EXCEEDED',
+  'QUOTE_CHANGED', 'QUOTE_EXPIRED', 'QUOTE_CHANGED_OR_EXPIRED', 'PROMOTION_QUOTE_CHANGED', 'PROMOTION_QUOTA_EXCEEDED',
   'PROMOTION_NOT_FOUND', 'PROMOTION_EXPIRED', 'PROMOTION_NOT_ELIGIBLE',
   'PROMOTION_QUOTA_EXHAUSTED', 'PROMOTION_ACCOUNT_LIMIT', 'PROMOTION_CHANGED',
   'PROMOTION_INVALID_DISCOUNT', 'PROMOTION_UNAVAILABLE',

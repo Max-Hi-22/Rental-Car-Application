@@ -1,4 +1,9 @@
 const messages: Readonly<Record<string, string>> = {
+  QUOTE_CHANGED: 'Báo giá đã thay đổi. Hãy lấy báo giá mới.',
+  QUOTE_EXPIRED: 'Báo giá đã hết hạn. Hãy lấy báo giá mới.',
+  QUOTE_CHANGED_OR_EXPIRED: 'Báo giá đã thay đổi hoặc hết hạn. Hãy lấy báo giá mới.',
+  REQUEST_PROCESSING: 'Yêu cầu đang được xử lý. Vui lòng thử lại.',
+  IDEMPOTENCY_CONFLICT: 'Yêu cầu trùng khóa nhưng khác nội dung. Vui lòng kiểm tra lại.',
   PROMOTION_NOT_FOUND: 'Không tìm thấy mã ưu đãi.',
   PROMOTION_EXPIRED: 'Mã ưu đãi đã hết hạn.',
   PROMOTION_NOT_ELIGIBLE: 'Mã ưu đãi không áp dụng cho tài khoản, xe hoặc điều kiện thuê này.',

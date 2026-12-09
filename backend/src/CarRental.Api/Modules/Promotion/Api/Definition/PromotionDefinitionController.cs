@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using CarRental.Api.Modules.Booking.Application;
 using CarRental.Api.Modules.Promotion.Application.Definition;
 using CarRental.Api.Shared.Contracts;
 using CarRental.Api.Shared.Errors;
@@ -23,9 +22,8 @@ public sealed class PromotionDefinitionController(PromotionDefinitionService ser
             new ApiResponse<T>(false, message, null, [new ApiError(key, null, message)], HttpContext.TraceIdentifier));
         if (Actor == Guid.Empty) return Error(401, "UNAUTHENTICATED", "Vui lòng đăng nhập.");
         try { return StatusCode(status, new ApiResponse<T>(true, "Thành công.", await action(), [], HttpContext.TraceIdentifier)); }
-        catch (BookingRequestException e) { return Error(e.Status, e.Code, e.Status == 503 ? "Dịch vụ phụ thuộc chưa sẵn sàng." : "Không thể thực hiện yêu cầu khuyến mãi."); }
         catch (DbUpdateConcurrencyException) { return Error(409, "VERSION_CONFLICT", "Dữ liệu đã thay đổi. Vui lòng tải lại."); }
-        catch (TimeoutException) { Response.Headers["Retry-After"] = "2"; return Error(409, "REQUEST_IN_PROGRESS", "Yêu cầu đang được xử lý."); }
+        catch (TimeoutException) { Response.Headers["Retry-After"] = "2"; return Error(409, ErrorCodes.RequestProcessing, "Yêu cầu đang được xử lý."); }
     }
 
     [Authorize(Roles = RoleNames.VehicleOwner), HttpGet("api/v1/owner/promotions")]

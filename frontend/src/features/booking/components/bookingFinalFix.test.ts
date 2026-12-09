@@ -7,10 +7,10 @@ function failure(status: number, code: string) {
 }
 
 describe('Checkout retry policy', () => {
-  it.each(['QUOTE_CHANGED_OR_EXPIRED', 'PROMOTION_QUOTE_CHANGED', 'VEHICLE_UNAVAILABLE'])('allows a new quote after %s', code => {
+  it.each(['QUOTE_CHANGED', 'QUOTE_EXPIRED', 'PROMOTION_CHANGED', 'QUOTE_CHANGED_OR_EXPIRED', 'PROMOTION_QUOTE_CHANGED', 'VEHICLE_UNAVAILABLE'])('allows a new quote after %s', code => {
     expect(canEditRejectedSubmission(failure(409, code))).toBe(true)
   })
-  it.each(['REQUEST_IN_PROGRESS', 'IDEMPOTENCY_PAYLOAD_MISMATCH', 'QUOTE_ALREADY_USED'])('preserves key for ambiguous %s', code => {
+  it.each(['REQUEST_PROCESSING', 'IDEMPOTENCY_CONFLICT', 'REQUEST_IN_PROGRESS', 'IDEMPOTENCY_PAYLOAD_MISMATCH', 'QUOTE_ALREADY_USED'])('preserves key for ambiguous %s', code => {
     expect(canEditRejectedSubmission(failure(409, code))).toBe(false)
   })
   it('preserves key after a committed write with unavailable details', () => {
