@@ -46,6 +46,48 @@ public sealed class PaymentBookingService(
     public Task<PaymentSummaryDto> GetPaymentSummaryAsync(Guid bookingId, CancellationToken cancellationToken)
         => summaries.GetPaymentSummaryAsync(bookingId, cancellationToken);
 
+    public async Task<bool> HasOpenFinancialObligationsAsync(Guid bookingId, CancellationToken cancellationToken)
+    {
+        if (db.Database.CurrentTransaction is not null)
+            return await ReadOpenFinancialObligationsAsync(bookingId, cancellationToken);
+
+        // Standalone diagnostic reads must not save unrelated tracked changes.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var result = await ReadOpenFinancialObligationsAsync(bookingId, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
+    private async Task<bool> ReadOpenFinancialObligationsAsync(Guid bookingId, CancellationToken ct)
+    {
+        // No gateway requests, no writes; hold the payment lock through the caller's commit.
+        await locks.AcquireAsync($"payment:{bookingId:D}", ct);
+        var snapshot = await bookings.GetBookingFinancialSnapshotAsync(bookingId, ct);
+        if (snapshot.BookingStatus is not (BookingStatus.Completed or BookingStatus.Cancelled or BookingStatus.Rejected or BookingStatus.Expired))
+            return true;
+
+        // An outbox event is complete only for the relevant consumer. Booking events use processed_events;
+        // ADVANCE_VERIFIED is the existing Payment-owned outbox workflow using ProcessedAt.
+        var pendingEvents = await db.OutboxMessages.AsNoTracking().AnyAsync(m => m.AggregateId == bookingId &&
+            (((m.EventType == "BOOKING_CANCELLED" || m.EventType == "TRIP_COMPLETED" || m.EventType == "BOOKING_EXCEPTION_CHANGED") &&
+              !db.ProcessedEvents.Any(p => p.Consumer == "payment" && p.EventId == m.Id)) ||
+             (m.EventType == "ADVANCE_VERIFIED" && m.ProcessedAt == null)), ct);
+        if (pendingEvents) return true;
+
+        var summary = await summaries.GetPaymentSummaryAsync(bookingId, ct);
+        var records = await db.Set<PaymentRecord>().AsNoTracking().Where(p => p.BookingId == bookingId).ToListAsync(ct);
+        var sessions = await db.Set<PaymentSession>().AsNoTracking().Where(s => s.BookingId == bookingId).ToListAsync(ct);
+        var transactions = await db.Set<PaymentTransaction>().AsNoTracking().Where(t => t.BookingId == bookingId).ToListAsync(ct);
+        var refunds = await db.Set<Refund>().AsNoTracking().Where(r => r.BookingId == bookingId).ToListAsync(ct);
+        var refundIds = refunds.Select(r => r.Id).ToArray();
+        if (refundIds.Length > 0 && await db.Set<RefundAttempt>().AsNoTracking().AnyAsync(a => refundIds.Contains(a.RefundId) &&
+            (a.AttemptStatus == RefundStatus.Pending || a.AttemptStatus == RefundStatus.Unknown), ct)) return true;
+        var cancellation = await db.Set<CancellationSettlement>().AsNoTracking().SingleOrDefaultAsync(s => s.BookingId == bookingId, ct);
+        var owner = await db.Set<OwnerSettlement>().AsNoTracking().SingleOrDefaultAsync(s => s.BookingId == bookingId, ct);
+        var ownerEntries = await db.Set<OwnerSettlementEntry>().AsNoTracking().Where(e => e.BookingId == bookingId).ToListAsync(ct);
+        return FinancialObligationPolicy.HasOpen(snapshot, summary, records, sessions, transactions, refunds, cancellation, owner, ownerEntries);
+    }
+
     public Task<ReconciliationResultDto> ReconcileAdvanceAsync(Guid bookingId, CancellationToken cancellationToken)
         => gatewayResults.ReconcileAdvanceAsync(bookingId, cancellationToken);
 

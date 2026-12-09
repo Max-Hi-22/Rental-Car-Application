@@ -15,6 +15,9 @@ public interface IBookingOccupancyReader
 {
     Task<OccupancyResultDto> CheckConflictAsync(Guid vehicleId, DateTimeOffset startAt, DateTimeOffset endAt, Guid? excludeBookingId, CancellationToken cancellationToken);
     Task<IReadOnlyList<OccupancyIntervalDto>> GetBlockingIntervalsAsync(Guid vehicleId, DateTimeOffset startAt, DateTimeOffset endAt, CancellationToken cancellationToken);
+    // Historical booking existence for this listing (not the physical identity).
+    Task<bool> HasBookingHistoryAsync(Guid vehicleId, CancellationToken cancellationToken);
+    // Open obligations across all listings of the physical identity resolved from vehicleId.
     Task<bool> HasOpenObligationsAsync(Guid vehicleId, CancellationToken cancellationToken);
     Task<bool> HasAccountOpenObligationsAsync(Guid accountId, CancellationToken cancellationToken);
 }
@@ -22,6 +25,8 @@ public interface IBookingPaymentReader
 {
     Task<PaymentEligibilityDto> GetPaymentEligibilityAsync(Guid bookingId, PaymentKind kind, CancellationToken cancellationToken);
     Task<BookingFinancialSnapshotDto> GetBookingFinancialSnapshotAsync(Guid bookingId, CancellationToken cancellationToken);
+    // Historical and current bookings in which this account is the renter or owner.
+    Task<IReadOnlyList<Guid>> GetBookingIdsForAccountAsync(Guid accountId, CancellationToken cancellationToken);
 }
 public interface IBookingPaymentEventHandler
 {

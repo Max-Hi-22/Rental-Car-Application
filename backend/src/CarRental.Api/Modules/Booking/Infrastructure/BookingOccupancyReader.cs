@@ -71,6 +71,9 @@ public sealed class BookingOccupancyReader(AppDbContext db, IServiceProvider ser
         DateTimeOffset startAt, DateTimeOffset endAt, CancellationToken cancellationToken)
         => await ReadAsync(vehicleId, startAt, endAt, null, cancellationToken);
 
+    public Task<bool> HasBookingHistoryAsync(Guid vehicleId, CancellationToken cancellationToken)
+        => db.Set<RentalBooking>().AsNoTracking().AnyAsync(b => b.VehicleId == vehicleId, cancellationToken);
+
     public async Task<bool> HasOpenObligationsAsync(Guid vehicleId, CancellationToken cancellationToken)
     {
         var vehicle = await Vehicle.GetVehicleBookingInfoAsync(vehicleId, cancellationToken);
@@ -83,9 +86,33 @@ public sealed class BookingOccupancyReader(AppDbContext db, IServiceProvider ser
     private async Task<bool> HasObligationsAsync(IQueryable<RentalBooking> query, CancellationToken ct)
     {
         var rows = await query.AsNoTracking().Select(x => new { x.Id, x.BookingStatus }).ToListAsync(ct);
-        if (rows.Any(x => x.BookingStatus is BookingStatus.Pending or BookingStatus.Accepted or BookingStatus.Confirmed or BookingStatus.InProgress)) return true;
         if (rows.Count == 0) return false;
-        // Until exception and settlement readers are integrated, fail closed for historical financial obligations.
-        return true;
+        if (rows.Any(x => x.BookingStatus is not (BookingStatus.Completed or BookingStatus.Cancelled or BookingStatus.Rejected or BookingStatus.Expired)))
+            return true;
+
+        // Check every unresolved exception (even a non-blocking one) and unreleased safety block.
+        var ids = query.Select(x => x.Id);
+        if (await db.Set<BookingException>().AsNoTracking().AnyAsync(x => ids.Contains(x.BookingId) &&
+            x.ExceptionStatus != BookingExceptionStatus.Resolved && x.ExceptionStatus != BookingExceptionStatus.Dismissed, ct))
+            return true;
+        if (await db.Set<VehicleSafetyBlock>().AsNoTracking().AnyAsync(x => ids.Contains(x.BookingId) && x.ReleasedAt == null, ct))
+            return true;
+
+        // Account/Vehicle owns the enclosing transaction and its earlier locks.
+        // Payment acquires payment locks in a deterministic order and does not query the gateway here.
+        try
+        {
+            var payment = services.GetService<IPaymentBookingService>();
+            if (payment is null) return true;
+            foreach (var row in rows.OrderBy(x => x.Id.ToString("D"), StringComparer.Ordinal))
+                if (await payment.HasOpenFinancialObligationsAsync(row.Id, ct)) return true;
+            return false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            services.GetService<ILogger<BookingOccupancyReader>>()?.LogWarning(
+                "Financial obligation check unavailable ({ErrorType}); keeping the operation blocked.", ex.GetType().Name);
+            return true;
+        }
     }
 }
