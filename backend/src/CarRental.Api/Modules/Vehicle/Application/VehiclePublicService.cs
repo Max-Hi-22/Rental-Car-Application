@@ -48,7 +48,15 @@ public sealed class VehiclePublicService(AppDbContext db, VehicleBookingReader r
         if(r.ScheduledStartAt.HasValue!=r.ScheduledEndAt.HasValue||r.MinRating is <0 or >5||r.MinHourlyRate<0||r.MinDailyRate<0||r.MaxHourlyRate<r.MinHourlyRate||r.MaxDailyRate<r.MinDailyRate)throw new VehicleException("VALIDATION_ERROR",400);
         if(r.ScheduledStartAt is {} start && r.ScheduledEndAt is {} end)ValidateInterval(start,end,clock.UtcNow);
         var query=db.Set<VehicleListing>().AsNoTracking().Where(x=>x.ApprovalStatus==ApprovalStatus.Approved&&x.ListingStatus==ListingStatus.Active&&x.DeletedAt==null);
-        if(!string.IsNullOrWhiteSpace(r.Q)){var q=r.Q.Trim();query=query.Where(x=>x.Brand.Contains(q)||x.Model.Contains(q));}
+        if (!string.IsNullOrWhiteSpace(r.Q))
+        {
+            var q = r.Q.Trim();
+
+            query = query.Where(x =>
+                x.Brand.Contains(q) ||
+                x.Model.Contains(q) ||
+                (x.Brand + " " + x.Model).Contains(q));
+        }
         if(!string.IsNullOrWhiteSpace(r.ProvinceCode))query=query.Where(x=>x.ProvinceCode==r.ProvinceCode);
         if(!string.IsNullOrWhiteSpace(r.DistrictName))query=query.Where(x=>x.DistrictName==r.DistrictName);
         if(!string.IsNullOrWhiteSpace(r.Brand))query=query.Where(x=>x.Brand==r.Brand);
