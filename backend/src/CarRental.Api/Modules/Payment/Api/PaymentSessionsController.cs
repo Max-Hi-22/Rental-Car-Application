@@ -41,8 +41,9 @@ public sealed class PaymentSessionsController(PaymentSessionService sessions) : 
     {
         if (!TryGetAccountId(out var accountId)) return Unauthorized();
 
+        var clientIp = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1";
         var data = await remaining.CreateRemainingSessionAsync(
-            bookingId, accountId, request.PaymentMethod, cancellationToken);
+            bookingId, accountId, request.PaymentMethod, clientIp, cancellationToken);
         return StatusCode(StatusCodes.Status201Created, Wrap(data, "Tạo phiên thanh toán thành công."));
     }
     private bool TryGetAccountId(out Guid accountId)

@@ -10,7 +10,8 @@ using Microsoft.EntityFrameworkCore;
 namespace CarRental.Api.Modules.Payment.Application;
 
 public sealed record GatewayRecordOutcome(
-    string Code, Guid? TransactionId, DateTimeOffset? GatewayPaidAt, Guid? OutboxId);
+    string Code, Guid? TransactionId, DateTimeOffset? GatewayPaidAt, Guid? OutboxId,
+    Guid? SettlementBookingId = null);
 
 public sealed class PaymentGatewayResultService(
     AppDbContext db,
@@ -19,6 +20,7 @@ public sealed class PaymentGatewayResultService(
     ISharedLock locks,
     IPaymentGateway gateway,
     IServiceProvider services,
+    IBookingPaymentReader bookings,
     ILogger<PaymentGatewayResultService> logger)
 {
     public const string Recorded = "RECORDED";
@@ -39,18 +41,23 @@ public sealed class PaymentGatewayResultService(
         var result = await gateway.VerifyCallbackAsync(parameters, cancellationToken);
         var outcome = await RecordAsync(result, cancellationToken);
         await TryDeliverAsync(outcome.OutboxId, cancellationToken);
+        await EvaluateSettlementAsync(outcome, cancellationToken);
         return outcome;
     }
 
-    public async Task<ReconciliationResultDto> ReconcileAdvanceAsync(
+    public Task<ReconciliationResultDto> ReconcileAdvanceAsync(
         Guid bookingId, CancellationToken cancellationToken)
+        => ReconcileAsync(bookingId, PaymentKind.Advance, cancellationToken);
+
+    public async Task<ReconciliationResultDto> ReconcileAsync(
+        Guid bookingId, PaymentKind kind, CancellationToken cancellationToken)
     {
         // Read without locks; every gateway call below happens outside any transaction.
         var sessions = await (
             from s in db.Set<PaymentSession>().AsNoTracking()
             join p in db.Set<PaymentRecord>().AsNoTracking() on s.PaymentId equals p.Id
             where s.BookingId == bookingId
-                && p.PaymentKind == PaymentKind.Advance
+                && p.PaymentKind == kind
                 && s.PaymentMethod == PaymentMethod.Vnpay
             select s).ToListAsync(cancellationToken);
 
@@ -99,6 +106,7 @@ public sealed class PaymentGatewayResultService(
                 if (outcome.Code is Recorded or Duplicate)
                 {
                     await TryDeliverAsync(outcome.OutboxId, cancellationToken);
+                    await EvaluateSettlementAsync(outcome, cancellationToken);
                     return new ReconciliationResultDto(
                         ReconciliationStatuses.VerifiedSuccess, outcome.TransactionId, outcome.GatewayPaidAt);
                 }
@@ -145,11 +153,10 @@ public sealed class PaymentGatewayResultService(
             await locks.AcquireAsync($"payment:{known.BookingId:D}", token);
 
             var session = await db.Set<PaymentSession>().SingleAsync(s => s.Id == known.Id, token);
-            var payment = await db.Set<PaymentRecord>().AsNoTracking()
+            var payment = await db.Set<PaymentRecord>()
                 .SingleAsync(p => p.Id == session.PaymentId, token);
-            if (payment.PaymentKind != PaymentKind.Advance || session.PaymentMethod != PaymentMethod.Vnpay)
+            if (session.PaymentMethod != PaymentMethod.Vnpay)
                 return new GatewayRecordOutcome(Unsupported, null, null, null);
-
             var now = clock.UtcNow;
             var isOpen = session.SessionStatus is PaymentSessionStatus.Pending or PaymentSessionStatus.Unknown;
 
@@ -204,7 +211,8 @@ public sealed class PaymentGatewayResultService(
                 session.SessionStatus = PaymentSessionStatus.Succeeded;
                 session.ClosedAt = now;
             }
-
+            if (payment.PaymentKind == PaymentKind.Remaining)
+                return await ApplyRemainingAsync(payment, session, transaction, now, token);
             // The outbox id equals the transaction id, so delivery is idempotent end to end.
             var paymentEvent = new VerifiedPaymentEventDto(
                 transaction.Id, session.BookingId, session.Id, result.GatewayReference,
@@ -270,4 +278,78 @@ public sealed class PaymentGatewayResultService(
             }
             return true;
         }, cancellationToken);
+    // The remaining balance is applied here directly: Booking does not decide it.
+    private async Task<GatewayRecordOutcome> ApplyRemainingAsync(
+        PaymentRecord payment, PaymentSession session, PaymentTransaction transaction,
+        DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var eligibility = await bookings.GetPaymentEligibilityAsync(
+            session.BookingId, PaymentKind.Remaining, cancellationToken);
+        var canApply = eligibility.IsEligible && !eligibility.HasBlockingException
+            && payment.AppliedAmount == 0 && transaction.Amount == payment.ExpectedAmount;
+
+        if (canApply)
+        {
+            transaction.ApplicationStatus = PaymentApplicationStatus.Applied;
+            transaction.AppliedAt = now;
+            payment.AppliedAmount = transaction.Amount;
+            payment.PaymentRecordStatus = PaymentRecordStatus.Paid;
+            payment.PaidAt = transaction.GatewayPaidAt ?? now;
+            db.Set<PaymentApplication>().Add(new PaymentApplication
+            {
+                Id = Guid.NewGuid(),
+                TransactionId = transaction.Id,
+                BookingId = session.BookingId,
+                PaymentId = payment.Id,
+                Decision = PaymentApplicationDecision.Apply,
+                ReasonCode = "REMAINING_APPLIED",
+                DecidedAt = now
+            });
+            return new GatewayRecordOutcome(
+                Recorded, transaction.Id, transaction.GatewayPaidAt, null, session.BookingId);
+        }
+
+        // A late or duplicate charge is refunded in full.
+        var isDuplicate = payment.AppliedAmount > 0;
+        var reason = isDuplicate ? "DUPLICATE_CHARGE" : "BALANCE_NOT_PAYABLE";
+        transaction.ApplicationStatus = PaymentApplicationStatus.Unapplied;
+        transaction.ReasonCode = reason;
+        db.Set<PaymentApplication>().Add(new PaymentApplication
+        {
+            Id = Guid.NewGuid(),
+            TransactionId = transaction.Id,
+            BookingId = session.BookingId,
+            PaymentId = payment.Id,
+            Decision = PaymentApplicationDecision.RefundUnapplied,
+            ReasonCode = reason,
+            DecidedAt = now
+        });
+        db.Set<Refund>().Add(new Refund
+        {
+            Id = Guid.NewGuid(),
+            BookingId = session.BookingId,
+            TransactionId = transaction.Id,
+            RefundPurpose = isDuplicate ? RefundPurpose.Duplicate : RefundPurpose.LateSuccess,
+            Amount = transaction.Amount,
+            RefundMethod = RefundMethod.Vnpay,
+            RefundStatus = RefundStatus.Pending,
+            ReasonCode = reason
+        });
+        return new GatewayRecordOutcome(Recorded, transaction.Id, transaction.GatewayPaidAt, null);
+    }
+
+    // Runs after the payment lock is released. Resolved lazily to avoid a circular dependency.
+    private async Task EvaluateSettlementAsync(GatewayRecordOutcome outcome, CancellationToken cancellationToken)
+    {
+        if (outcome.SettlementBookingId is not { } bookingId) return;
+        try
+        {
+            await services.GetRequiredService<IPaymentBookingService>()
+                .OnTripCompletedAsync(bookingId, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Settlement evaluation failed for booking {BookingId}.", bookingId);
+        }
+    }
 }
