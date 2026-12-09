@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using CarRental.Api.Modules.Booking.Application;
 using CarRental.Api.Modules.Promotion.Application.Definition;
+using CarRental.Api.Modules.Vehicle.Application;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("CarRentalDb")
@@ -76,6 +77,7 @@ builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
 builder.Services.AddOpenApi();
 builder.Services.AddBookingModule();
 builder.Services.AddPromotionDefinitionModule();
+builder.Services.AddVehicleModule();
 var app = builder.Build();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.UseExceptionHandler(handler => handler.Run(async context =>

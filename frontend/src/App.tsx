@@ -3,6 +3,7 @@ import { PublicLayout } from './app/PublicLayout'
 import { HomePage } from './features/vehicle/pages/HomePage'
 import { PendingFeaturePage } from './shared/components/PendingFeaturePage'
 import { bookingRoutes } from './features/booking/BookingRoutes'
+import { vehicleRoutes } from './features/vehicle/VehicleRoutes'
 import { promotionDefinitionRoutes } from './features/promotion/definition/PromotionDefinitionRoutes'
 
 
@@ -14,7 +15,7 @@ function App() {
           {bookingRoutes}
           {promotionDefinitionRoutes}
           <Route index element={<HomePage />} />
-          <Route path="vehicles" element={<PendingFeaturePage title="Tìm xe" />} />
+          {vehicleRoutes}
           <Route path="login" element={<PendingFeaturePage title="Đăng nhập" />} />
           <Route path="register" element={<PendingFeaturePage title="Đăng ký" />} />
           <Route path="*" element={<PendingFeaturePage title="Không tìm thấy trang" />} />
