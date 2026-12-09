@@ -1,9 +1,11 @@
 using CarRental.Api.Modules.Payment.Domain;
+using CarRental.Api.Modules.Payment.Infrastructure;
 using CarRental.Api.Shared.Contracts;
 using CarRental.Api.Shared.Contracts.Enums;
 using CarRental.Api.Shared.Persistence;
 using CarRental.Api.Shared.Time;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace CarRental.Api.Modules.Payment.Application;
 
@@ -13,18 +15,29 @@ public sealed class PaymentRemainingService(
     IUnitOfWork unitOfWork,
     ISharedLock locks,
     IBookingPaymentReader bookings,
-    IPaymentBookingService paymentBookings)
+    IPaymentBookingService paymentBookings,
+    IPaymentGateway gateway,
+    IOptions<VnPayOptions> options,
+    PaymentGatewayResultService gatewayResults)
 {
     private static readonly TimeSpan CashDelay = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromMinutes(15);
 
     public async Task<PaymentSessionDto> CreateRemainingSessionAsync(
-        Guid bookingId, Guid renterId, PaymentMethod method, CancellationToken cancellationToken)
+        Guid bookingId, Guid renterId, PaymentMethod method, string clientIp,
+        CancellationToken cancellationToken)
     {
-        // Paying the remaining balance by gateway is not available yet.
-        if (method != PaymentMethod.CashSimulated)
+        if (method != PaymentMethod.Vnpay && method != PaymentMethod.CashSimulated)
             throw new PaymentException("VALIDATION_ERROR", 400);
 
+        var returnUrl = options.Value.ReturnUrl;
+        if (method == PaymentMethod.Vnpay && string.IsNullOrWhiteSpace(returnUrl))
+            throw new PaymentException("PROVIDER_NOT_CONFIGURED", 503);
+
+        // Settle any abandoned gateway session first, so the customer can switch method.
+        await gatewayResults.ReconcileAsync(bookingId, PaymentKind.Remaining, cancellationToken);
+
+        // Step 1: store the session intent under the payment lock. No gateway call inside this transaction.
         var session = await unitOfWork.ExecuteAsync(async token =>
         {
             await locks.AcquireAsync($"payment:{bookingId:D}", token);
@@ -57,22 +70,43 @@ public sealed class PaymentRemainingService(
                 Id = id,
                 PaymentId = payment.Id,
                 BookingId = bookingId,
-                PaymentMethod = PaymentMethod.CashSimulated,
+                PaymentMethod = method,
                 MerchantReference = id.ToString("N"),
                 ExpectedAmount = payment.ExpectedAmount,
                 SessionStatus = PaymentSessionStatus.Pending,
                 ExpiresAt = now + SessionLifetime,
                 CreatedAt = now,
-                CashDueAt = now + CashDelay
+                CashDueAt = method == PaymentMethod.CashSimulated ? now + CashDelay : null
             };
             db.Set<PaymentSession>().Add(created);
             return created;
         }, cancellationToken);
 
-        return new PaymentSessionDto(
-            session.Id, session.BookingId, PaymentKind.Remaining, session.PaymentMethod,
-            session.SessionStatus, session.ExpectedAmount, session.ExpiresAt,
-            null, session.CashDueAt, true);
+        if (method == PaymentMethod.CashSimulated)
+        {
+            return new PaymentSessionDto(
+                session.Id, session.BookingId, PaymentKind.Remaining, session.PaymentMethod,
+                session.SessionStatus, session.ExpectedAmount, session.ExpiresAt,
+                null, session.CashDueAt, true);
+        }
+
+        // Step 2: call the gateway outside any transaction.
+        try
+        {
+            var result = await gateway.CreateSessionAsync(new GatewaySessionRequest(
+                session.MerchantReference, session.ExpectedAmount, session.ExpiresAt, returnUrl, clientIp),
+                cancellationToken);
+
+            return new PaymentSessionDto(
+                session.Id, session.BookingId, PaymentKind.Remaining, session.PaymentMethod,
+                session.SessionStatus, session.ExpectedAmount, session.ExpiresAt,
+                result.CheckoutUrl, null, false);
+        }
+        catch
+        {
+            await CloseFailedSessionAsync(session.Id, session.BookingId);
+            throw;
+        }
     }
 
     // Called by the cash worker when the simulated confirmation is due.
@@ -154,4 +188,17 @@ public sealed class PaymentRemainingService(
         session.ClosedAt = now;
         return true;
     }
+
+    private Task<bool> CloseFailedSessionAsync(Guid sessionId, Guid bookingId)
+        => unitOfWork.ExecuteAsync(async token =>
+        {
+            await locks.AcquireAsync($"payment:{bookingId:D}", token);
+            var stored = await db.Set<PaymentSession>().SingleAsync(s => s.Id == sessionId, token);
+            if (stored.SessionStatus == PaymentSessionStatus.Pending)
+            {
+                stored.SessionStatus = PaymentSessionStatus.Failed;
+                stored.ClosedAt = clock.UtcNow;
+            }
+            return true;
+        }, CancellationToken.None);
 }
