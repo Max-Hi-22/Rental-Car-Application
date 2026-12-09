@@ -12,6 +12,7 @@ public sealed class PaymentSession
     public long ExpectedAmount { get; set; }
     public PaymentSessionStatus SessionStatus { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? CashDueAt { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }
     public byte[] Version { get; set; } = Array.Empty<byte>();

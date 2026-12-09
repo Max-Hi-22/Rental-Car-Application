@@ -38,7 +38,7 @@ public class FakePaymentGatewayTests
     [Fact]
     public async Task RequestRefundAsync_WhenCalledTwiceSameReference_ReturnsSameResult()
     {
-        var req = new CarRental.Api.Shared.Contracts.GatewayRefundRequest("RF1", "REF1", "G1", 100, PaidAt);
+        var req = new CarRental.Api.Shared.Contracts.GatewayRefundRequest("RF1", "REF1", "G1", 100, 100, PaidAt, PaidAt);
         var a = await _gateway.RequestRefundAsync(req, CancellationToken.None);
         var b = await _gateway.RequestRefundAsync(req, CancellationToken.None);
         Assert.Equal(a, b);

@@ -34,13 +34,13 @@ public interface IPaymentBookingService
 public sealed record GatewaySessionRequest(string MerchantReference, long Amount, DateTimeOffset ExpiresAt, string ReturnUrl, string ClientIp);
 public sealed record GatewaySessionResult(string MerchantReference, string CheckoutUrl);
 public sealed record GatewayTransactionResult(string MerchantReference, string? GatewayReference, long Amount, string Status, DateTimeOffset? GatewayPaidAt, bool IsVerified);
-public sealed record GatewayRefundRequest(string RefundReference, string MerchantReference, string GatewayReference, long Amount, DateTimeOffset GatewayPaidAt);
+public sealed record GatewayRefundRequest(string RefundReference, string MerchantReference, string GatewayReference, long Amount, long OriginalAmount, DateTimeOffset GatewayPaidAt, DateTimeOffset SessionCreatedAt);
 public sealed record GatewayRefundResult(string RefundReference, string Status, long Amount, DateTimeOffset? RefundedAt, bool IsVerified);
 public interface IPaymentGateway
 {
     Task<GatewaySessionResult> CreateSessionAsync(GatewaySessionRequest request, CancellationToken cancellationToken);
     Task<GatewayTransactionResult> VerifyCallbackAsync(IReadOnlyDictionary<string, string> parameters, CancellationToken cancellationToken);
-    Task<GatewayTransactionResult> QueryTransactionAsync(string merchantReference, CancellationToken cancellationToken);
+    Task<GatewayTransactionResult> QueryTransactionAsync(string merchantReference, DateTimeOffset sessionCreatedAt, CancellationToken cancellationToken);
     Task<GatewayRefundResult> RequestRefundAsync(GatewayRefundRequest request, CancellationToken cancellationToken);
     Task<GatewayRefundResult> QueryRefundAsync(string refundReference, CancellationToken cancellationToken);
 }

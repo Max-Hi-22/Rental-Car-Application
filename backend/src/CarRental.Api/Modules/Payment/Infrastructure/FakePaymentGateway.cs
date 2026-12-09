@@ -50,7 +50,7 @@ public sealed class FakePaymentGateway(string signingKey) : IPaymentGateway
         return Task.FromResult(result);
     }
 
-    public Task<GatewayTransactionResult> QueryTransactionAsync(string merchantReference, CancellationToken cancellationToken)
+    public Task<GatewayTransactionResult> QueryTransactionAsync(string merchantReference, DateTimeOffset sessionCreatedAt, CancellationToken cancellationToken)
     {
         var result = _transactions.TryGetValue(merchantReference, out var found)
             ? found
