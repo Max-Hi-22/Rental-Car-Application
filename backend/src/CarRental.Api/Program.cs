@@ -1,5 +1,8 @@
+
 using CarRental.Api.Modules.Account.Domain;
+using CarRental.Api.Modules.Account.Application;
 using CarRental.Api.Modules.Booking.Application;
+using CarRental.Api.Modules.Payment.Application;
 using CarRental.Api.Modules.Promotion.Application.Definition;
 using CarRental.Api.Modules.Vehicle.Application;
 using CarRental.Api.Shared.Contracts;
@@ -16,7 +19,8 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("CarRentalDb")
-    ?? throw new InvalidOperationException("Configure ConnectionStrings:CarRentalDb using user-secrets or environment variables.");
+    ?? throw new InvalidOperationException(
+        "Configure ConnectionStrings:CarRentalDb using user-secrets or environment variables.");
 
 builder.Services.AddDbContext<AppDbContext>(
     options => options.UseSqlServer(connectionString));
@@ -24,10 +28,13 @@ builder.Services.AddDbContext<AppDbContext>(
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<SqlSharedLock>();
+
 builder.Services.AddScoped<ISharedLock>(
     sp => sp.GetRequiredService<SqlSharedLock>());
+
 builder.Services.AddScoped<IVehicleScheduleLock>(
     sp => sp.GetRequiredService<SqlSharedLock>());
+
 builder.Services.AddScoped<SessionTokenValidator>();
 
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
@@ -36,7 +43,9 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     options.Password.RequiredLength = 8;
     options.Lockout.MaxFailedAccessAttempts = 5;
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-    options.SignIn.RequireConfirmedEmail = true;
+
+    // Authenticated Guests can sign in before email verification.
+    options.SignIn.RequireConfirmedEmail = false;
 })
 .AddRoles<ApplicationRole>()
 .AddEntityFrameworkStores<AppDbContext>()
@@ -52,52 +61,56 @@ var key = string.IsNullOrWhiteSpace(secret)
     : Convert.FromBase64String(secret);
 
 if (key is not null && key.Length < 32)
+{
     throw new InvalidOperationException(
         "JWT signing key must contain at least 32 random bytes.");
+}
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
-{
-    options.MapInboundClaims = false;
-
-    options.TokenValidationParameters = new TokenValidationParameters
     {
-        ValidateIssuer = true,
-        ValidIssuer = issuer,
-        ValidateAudience = true,
-        ValidAudience = audience,
-        ValidateLifetime = true,
-        RequireExpirationTime = true,
-        RequireSignedTokens = true,
-        ValidateIssuerSigningKey = true,
+        options.MapInboundClaims = false;
 
-        IssuerSigningKey = key is null
-            ? null
-            : new SymmetricSecurityKey(key),
-
-        ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
-        NameClaimType = AuthClaimNames.AccountId,
-        RoleClaimType = AuthClaimNames.Role,
-        ClockSkew = TimeSpan.FromSeconds(30)
-    };
-
-    options.Events = new JwtBearerEvents
-    {
-        OnMessageReceived = context =>
+        options.TokenValidationParameters = new TokenValidationParameters
         {
-            if (key is null || !context.Request.IsHttps)
-                context.NoResult();
+            ValidateIssuer = true,
+            ValidIssuer = issuer,
 
-            return Task.CompletedTask;
-        },
+            ValidateAudience = true,
+            ValidAudience = audience,
 
-        OnTokenValidated = context =>
-            context.HttpContext.RequestServices
-                .GetRequiredService<SessionTokenValidator>()
-                .ValidateAsync(context)
-    };
-});
+            ValidateLifetime = true,
+            RequireExpirationTime = true,
+            RequireSignedTokens = true,
+            ValidateIssuerSigningKey = true,
+
+            IssuerSigningKey = key is null
+                ? null
+                : new SymmetricSecurityKey(key),
+
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            NameClaimType = AuthClaimNames.AccountId,
+            RoleClaimType = AuthClaimNames.Role,
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                if (key is null || !context.Request.IsHttps)
+                    context.NoResult();
+
+                return Task.CompletedTask;
+            },
+
+            OnTokenValidated = context =>
+                context.HttpContext.RequestServices
+                    .GetRequiredService<SessionTokenValidator>()
+                    .ValidateAsync(context)
+        };
+    });
 
 builder.Services.AddAuthorization();
 
@@ -126,21 +139,38 @@ builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
 builder.Services.AddOpenApi();
 
 // Module registration
+builder.Services.AddAccountModule();
 builder.Services.AddBookingModule();
 builder.Services.AddPromotionDefinitionModule();
 builder.Services.AddVehicleModule();
+builder.Services.AddPaymentModule();
 
 var app = builder.Build();
 
+// Development demo administrator
+if (app.Configuration.GetValue<bool>("Account:SeedDemoAdmin"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+
+    await scope.ServiceProvider
+        .GetRequiredService<DemoAdminSeeder>()
+        .SeedAsync(CancellationToken.None);
+}
+
 if (app.Environment.IsDevelopment())
+{
     app.MapOpenApi();
+}
 
-app.UseExceptionHandler(
-    GlobalExceptionHandler.CreateOptions());
+app.UseExceptionHandler(GlobalExceptionHandler.CreateOptions());
 
-// HTTP is retained only for the existing local public-shell test. JWT is HTTPS-only.
+// HTTP is retained only for the existing local public-shell test.
+// JWT is HTTPS-only.
+app.UseRouting();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
+
 app.MapControllers();
 
 app.Run();
