@@ -184,6 +184,7 @@ public sealed class PaymentRefundService(
 
         if (refund.RefundMethod == RefundMethod.CashSimulated)
         {
+            // Simulated reversal: nothing leaves the system.
             db.Set<RefundAttempt>().Add(new RefundAttempt
             {
                 Id = attemptId,
