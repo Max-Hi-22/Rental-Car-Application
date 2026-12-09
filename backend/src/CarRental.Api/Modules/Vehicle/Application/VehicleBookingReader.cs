@@ -1,5 +1,4 @@
 using CarRental.Api.Modules.Vehicle.Domain;
-using CarRental.Api.Modules.Booking.Application;
 using CarRental.Api.Shared.Contracts;
 using CarRental.Api.Shared.Contracts.Enums;
 using CarRental.Api.Shared.Persistence;
@@ -12,7 +11,7 @@ namespace CarRental.Api.Modules.Vehicle.Application;
 public sealed class VehicleBookingReader(AppDbContext db, IServiceProvider services, IClock clock) : IVehicleBookingReader
 {
     internal async Task<VehicleListing> Find(Guid id, CancellationToken ct) => await db.Set<VehicleListing>().AsNoTracking()
-        .SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new BookingRequestException("VEHICLE_NOT_FOUND",404);
+        .SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new VehicleException("VEHICLE_NOT_FOUND",404);
     internal Task<List<VehicleDocument>> Documents(Guid id, CancellationToken ct) => db.Set<VehicleDocument>().AsNoTracking()
         .Where(x => x.VehicleId == id && x.IsCurrent).ToListAsync(ct);
     public async Task<VehicleBookingInfoDto> GetVehicleBookingInfoAsync(Guid vehicleId, CancellationToken cancellationToken)

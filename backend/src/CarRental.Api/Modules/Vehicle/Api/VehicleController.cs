@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using CarRental.Api.Modules.Vehicle.Application;
-using CarRental.Api.Modules.Booking.Application;
 using CarRental.Api.Shared.Contracts;
 using CarRental.Api.Shared.Contracts.Enums;
 using CarRental.Api.Shared.Errors;
@@ -22,11 +21,8 @@ public sealed class VehicleController(VehicleManagementService management,Vehicl
         IActionResult Error(int s,string code)=>StatusCode(s,new ApiResponse<object>(false,"Không thể thực hiện yêu cầu phương tiện.",null,[new ApiError(code,null,code)],HttpContext.TraceIdentifier));
         if(authenticated&&Actor==Guid.Empty)return Error(401,"UNAUTHENTICATED");
         try{return StatusCode(status,new ApiResponse<T>(true,"Thành công.",await action(),[],HttpContext.TraceIdentifier));}
-        catch(VehicleException e){return Error(e.Status,e.Code);}
-        catch(BookingRequestException e){return Error(e.Status,e.Code);}
         catch(DbUpdateConcurrencyException){return Error(409,"VERSION_CONFLICT");}
-        catch(DbUpdateException){return Error(409,"DATABASE_CONFLICT");}
-        catch(TimeoutException){return Error(409,"REQUEST_IN_PROGRESS");}
+        catch(TimeoutException){return Error(409,ErrorCodes.RequestProcessing);}
     }
     [AllowAnonymous,HttpGet("api/v1/vehicles")]
     public Task<IActionResult> Search([FromQuery] VehicleSearch query,CancellationToken ct)=>Execute(()=>publicService.Search(query,ct),authenticated:false);
@@ -82,9 +78,7 @@ public sealed class VehicleController(VehicleManagementService management,Vehicl
     {try{return WireEnum<VehicleDocumentType>.Parse(value);}catch(ArgumentException){throw new VehicleException("INVALID_DOCUMENT_TYPE",400);}}
     private async Task<IActionResult> Download(Func<Task<VehicleFileDownload>> action)
     {
-        try{var f=await action();Response.Headers["X-Content-Type-Options"]="nosniff";Response.Headers["Cache-Control"]="private, no-store";return File(f.Content,f.ContentType,f.DownloadName);}
-        catch(VehicleException e){return StatusCode(e.Status);}
-        catch(BookingRequestException e){return StatusCode(e.Status);}
+        var f=await action();Response.Headers["X-Content-Type-Options"]="nosniff";Response.Headers["Cache-Control"]="private, no-store";return File(f.Content,f.ContentType,f.DownloadName);
     }
     [Authorize(Roles=RoleNames.VehicleOwner+","+RoleNames.Admin),HttpGet("api/v1/owner/vehicles/{vehicleId:guid}/documents/{documentId:guid}/file")]
     public Task<IActionResult> DocumentFile(Guid vehicleId,Guid documentId,CancellationToken ct)=>Download(()=>files.PrivateFile(vehicleId,documentId,Actor,Admin,false,ct));
