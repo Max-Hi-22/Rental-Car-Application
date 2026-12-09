@@ -128,7 +128,7 @@ public sealed class PaymentQueryService(
             items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 
-    public async Task<PagedDto<OwnerSettlementDto>> GetOwnerSettlementsAsync(
+    
     private async Task EnsureAccessAsync(
         Guid bookingId, Guid accountId, bool isAdmin, CancellationToken cancellationToken)
     {
@@ -143,7 +143,7 @@ public sealed class PaymentQueryService(
         Guid ownerId, SettlementStatus? status, DateTimeOffset? from, DateTimeOffset? to,
         int page, int pageSize, CancellationToken cancellationToken)
     {
-        page = Math.Max(1, page);S
+        page = Math.Max(1, page);
         pageSize = pageSize <= 0 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
 
         // The owner comes from the authenticated account, never from the request.
@@ -183,15 +183,5 @@ public sealed class PaymentQueryService(
 
         return new PagedDto<OwnerSettlementDto>(
             items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
-    }
-
-    private async Task EnsureAccessAsync(
-        Guid bookingId, Guid accountId, bool isAdmin, CancellationToken cancellationToken)
-    {
-        if (isAdmin) return;
-
-        var snapshot = await bookings.GetBookingFinancialSnapshotAsync(bookingId, cancellationToken);
-        if (snapshot.RenterId != accountId && snapshot.OwnerId != accountId)
-            throw new PaymentException("RESOURCE_NOT_FOUND", 404);
     }
 }
