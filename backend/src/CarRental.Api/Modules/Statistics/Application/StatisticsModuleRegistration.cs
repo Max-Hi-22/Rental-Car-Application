@@ -1,4 +1,5 @@
 ﻿using CarRental.Api.Modules.Statistics.Infrastructure.Overview;
+using CarRental.Api.Shared.Contracts;
 
 namespace CarRental.Api.Modules.Statistics.Application
 {
@@ -9,6 +10,7 @@ namespace CarRental.Api.Modules.Statistics.Application
         {
             services.AddScoped<BookingStatisticsReader>();
             services.AddScoped<BookingStatisticsDashboardReader>();
+            services.AddScoped<IStatisticsReadModel, StatisticsReadModel>();
 
             return services;
         }
