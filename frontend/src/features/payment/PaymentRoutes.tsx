@@ -26,7 +26,7 @@ export const paymentRoutes = (
     <Route
       path="owner/settlements"
       element={
-        <Guard>
+        <Guard owner>
           <OwnerSettlementsPage />
         </Guard>
       }

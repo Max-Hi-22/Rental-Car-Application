@@ -74,43 +74,21 @@ public sealed class PaymentBookingService(
              (m.EventType == "ADVANCE_VERIFIED" && m.ProcessedAt == null)), ct);
         if (pendingEvents) return true;
 
-        var records = await db.Set<PaymentRecord>().AsNoTracking()
-            .Where(p => p.BookingId == bookingId)
-            .ToListAsync(ct);
+        var summary = await summaries.GetPaymentSummaryAsync(bookingId, ct);
+        var records = await db.Set<PaymentRecord>().AsNoTracking().Where(p => p.BookingId == bookingId).ToListAsync(ct);
+        var sessions = await db.Set<PaymentSession>().AsNoTracking().Where(s => s.BookingId == bookingId).ToListAsync(ct);
+        var transactions = await db.Set<PaymentTransaction>().AsNoTracking().Where(t => t.BookingId == bookingId).ToListAsync(ct);
+        var refunds = await db.Set<Refund>().AsNoTracking().Where(r => r.BookingId == bookingId).ToListAsync(ct);
+        var cancellation = await db.Set<CancellationSettlement>().AsNoTracking().SingleOrDefaultAsync(c => c.BookingId == bookingId, ct);
+        var owner = await db.Set<OwnerSettlement>().AsNoTracking().SingleOrDefaultAsync(o => o.BookingId == bookingId, ct);
+        var entries = await db.Set<OwnerSettlementEntry>().AsNoTracking().Where(e => e.BookingId == bookingId).ToListAsync(ct);
 
-        if (records.Any(r => r.PaymentRecordStatus is PaymentRecordStatus.Unpaid or PaymentRecordStatus.Pending))
-            return true;
+        // An interrupted refund attempt is unresolved even if its parent row is inconsistent.
+        if (await db.Set<RefundAttempt>().AsNoTracking().AnyAsync(a =>
+            db.Set<Refund>().Any(r => r.Id == a.RefundId && r.BookingId == bookingId) &&
+            (a.AttemptStatus == RefundStatus.Pending || a.AttemptStatus == RefundStatus.Unknown), ct)) return true;
 
-        var transactions = await db.Set<PaymentTransaction>().AsNoTracking()
-            .Where(t => t.BookingId == bookingId)
-            .ToListAsync(ct);
-
-        if (transactions.Any(t =>
-                t.TransactionStatus == PaymentTransactionStatus.Unknown ||
-                t.ApplicationStatus == PaymentApplicationStatus.PendingApplication))
-            return true;
-
-        var hasPendingSession = await db.Set<PaymentSession>().AsNoTracking()
-            .AnyAsync(s => s.BookingId == bookingId &&
-                (s.SessionStatus == PaymentSessionStatus.Pending || s.SessionStatus == PaymentSessionStatus.Unknown), ct);
-        if (hasPendingSession) return true;
-
-        var hasUnfinishedRefund = await db.Set<Refund>().AsNoTracking()
-            .AnyAsync(r => r.BookingId == bookingId &&
-                (r.RefundStatus == RefundStatus.Pending || r.RefundStatus == RefundStatus.Unknown), ct);
-        if (hasUnfinishedRefund) return true;
-
-        var cancellationSettlement = await db.Set<CancellationSettlement>().AsNoTracking()
-            .SingleOrDefaultAsync(c => c.BookingId == bookingId, ct);
-        if (cancellationSettlement is not null && cancellationSettlement.ReconciliationPending)
-            return true;
-
-        var ownerSettlement = await db.Set<OwnerSettlement>().AsNoTracking()
-            .SingleOrDefaultAsync(o => o.BookingId == bookingId, ct);
-        if (ownerSettlement is not null && ownerSettlement.SettlementStatus == SettlementStatus.Pending)
-            return true;
-
-        return false;
+        return FinancialObligationPolicy.HasOpen(snapshot, summary, records, sessions, transactions, refunds, cancellation, owner, entries);
     }
 
     public Task<ReconciliationResultDto> ReconcileAdvanceAsync(Guid bookingId, CancellationToken cancellationToken)
@@ -327,7 +305,7 @@ public sealed class PaymentBookingService(
 
             var hasUnresolvedRefund = await db.Set<Refund>().AsNoTracking()
                 .AnyAsync(r => r.BookingId == bookingId
-                    && (r.RefundStatus == RefundStatus.Pending || r.RefundStatus == RefundStatus.Unknown), token);
+                    && (r.RefundStatus == RefundStatus.Pending || r.RefundStatus == RefundStatus.Unknown || r.RefundStatus == RefundStatus.Failed), token);
             if (hasUnresolvedRefund) return true;
 
             var now = clock.UtcNow;
@@ -517,7 +495,7 @@ public sealed class PaymentBookingService(
             CancellationId = cancellationId,
             RefundPurpose = purpose,
             Amount = amount,
-            RefundMethod = transaction.PaymentMethod == PaymentMethod.Vnpay
+            RefundMethod = !transaction.IsSimulated && transaction.PaymentMethod == PaymentMethod.Vnpay
                 ? RefundMethod.Vnpay
                 : RefundMethod.CashSimulated,
             RefundStatus = RefundStatus.Pending,
@@ -534,7 +512,11 @@ public sealed class PaymentBookingService(
                && (t.TransactionStatus == PaymentTransactionStatus.Unknown
                    || t.ApplicationStatus == PaymentApplicationStatus.PendingApplication), cancellationToken)
            || await db.Set<PaymentSession>().AsNoTracking().AnyAsync(s =>
-               s.BookingId == bookingId && s.SessionStatus == PaymentSessionStatus.Unknown, cancellationToken);
+               s.BookingId == bookingId && (s.SessionStatus == PaymentSessionStatus.Unknown ||
+                   (s.PaymentMethod == PaymentMethod.Vnpay &&
+                    (s.SessionStatus == PaymentSessionStatus.Pending || s.SessionStatus == PaymentSessionStatus.Closed) &&
+                    !db.Set<PaymentTransaction>().Any(t => t.SessionId == s.Id &&
+                        t.TransactionStatus == PaymentTransactionStatus.VerifiedSuccess))), cancellationToken);
 
     private void AddAudit(
         Guid bookingId, string entityType, Guid entityId, string? previousStatus, string? newStatus,

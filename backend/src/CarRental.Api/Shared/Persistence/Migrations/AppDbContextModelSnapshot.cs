@@ -1891,6 +1891,10 @@ namespace CarRental.Api.Shared.Persistence.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("cancellation_id");
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
                     b.Property<string>("ProviderRef")
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)")
@@ -3631,8 +3635,29 @@ namespace CarRental.Api.Shared.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
                 });
 
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.CancellationSettlement", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.BookingCancellation", null)
+                        .WithMany()
+                        .HasForeignKey("CancellationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.OwnerSettlement", b =>
                 {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
@@ -3642,6 +3667,12 @@ namespace CarRental.Api.Shared.Persistence.Migrations
 
             modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.OwnerSettlementEntry", b =>
                 {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
@@ -3662,6 +3693,12 @@ namespace CarRental.Api.Shared.Persistence.Migrations
 
             modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.PaymentApplication", b =>
                 {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("CarRental.Api.Modules.Payment.Domain.PaymentRecord", null)
                         .WithMany()
                         .HasForeignKey("PaymentId")
@@ -3681,10 +3718,31 @@ namespace CarRental.Api.Shared.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ActorId")
                         .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.PaymentRecord", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.PaymentSession", b =>
                 {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("CarRental.Api.Modules.Payment.Domain.PaymentRecord", null)
                         .WithMany()
                         .HasForeignKey("PaymentId")
@@ -3694,6 +3752,12 @@ namespace CarRental.Api.Shared.Persistence.Migrations
 
             modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.PaymentTransaction", b =>
                 {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("CarRental.Api.Modules.Payment.Domain.PaymentRecord", null)
                         .WithMany()
                         .HasForeignKey("PaymentId")
@@ -3709,6 +3773,17 @@ namespace CarRental.Api.Shared.Persistence.Migrations
 
             modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.Refund", b =>
                 {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.BookingCancellation", null)
+                        .WithMany()
+                        .HasForeignKey("CancellationId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("CarRental.Api.Modules.Payment.Domain.PaymentTransaction", null)
                         .WithMany()
                         .HasForeignKey("TransactionId")

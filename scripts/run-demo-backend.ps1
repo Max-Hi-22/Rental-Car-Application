@@ -30,6 +30,7 @@ if ($mode -eq 'Smtp') {
 }
 foreach ($name in @('TmnCode','HashSecret','PaymentUrl','ApiUrl','ReturnUrl')) {
     $value = [string]$local.VnPay.$name
+    if ($name -eq 'ReturnUrl' -and -not $value) { $value = 'https://localhost:7043/api/v1/payments/vnpay/return' }
     if ($value) { [Environment]::SetEnvironmentVariable("VnPay__$name", $value, 'Process') }
     else { [Environment]::SetEnvironmentVariable("VnPay__$name", $null, 'Process') }
 }

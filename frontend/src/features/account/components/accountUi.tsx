@@ -8,10 +8,11 @@ export const field = 'mt-1 block w-full rounded-lg border border-slate-300 px-3 
 export const button = 'rounded-lg bg-blue-700 px-4 py-2 text-white disabled:opacity-50'
 export const secondary = 'rounded-lg border border-slate-300 px-4 py-2 disabled:opacity-50'
 export function ErrorNotice({ text }: { text: string }) { return text ? <p role="alert" className="rounded bg-red-50 p-3 text-red-800">{text}</p> : null }
-export function Guard({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
+export function Guard({ children, admin = false, owner = false }: { children: ReactNode; admin?: boolean; owner?: boolean }) {
   const { session } = useAuth()
   if (!session) return <Navigate to="/login" replace />
   if (admin && !session.account.effectiveRoles.includes('ADMIN')) return <p className="p-6">Không có quyền truy cập.</p>
+  if (owner && !session.account.effectiveRoles.includes('VEHICLE_OWNER')) return <p className="p-6">Không có quyền truy cập.</p>
   return <>{children}</>
 }
 export function Screen({ title, children }: { title: string; children: ReactNode }) { return <main className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6"><h1 className="text-2xl font-bold">{title}</h1>{children}</main> }

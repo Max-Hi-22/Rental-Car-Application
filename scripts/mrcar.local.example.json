@@ -14,6 +14,6 @@
     "HashSecret": "",
     "PaymentUrl": "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html",
     "ApiUrl": "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction",
-    "ReturnUrl": ""
+    "ReturnUrl": "https://localhost:7043/api/v1/payments/vnpay/return"
   }
 }

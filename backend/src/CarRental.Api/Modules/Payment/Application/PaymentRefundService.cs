@@ -144,6 +144,10 @@ public sealed class PaymentRefundService(
             await locks.AcquireAsync($"payment:{refundInfo.BookingId:D}", token);
             var refund = await db.Set<Refund>().SingleAsync(r => r.Id == refundId, token);
             var attempt = await db.Set<RefundAttempt>().SingleAsync(a => a.Id == latestAttempt.Id, token);
+            if (refund.RefundStatus is RefundStatus.Succeeded or RefundStatus.Failed ||
+                attempt.AttemptStatus is RefundStatus.Succeeded or RefundStatus.Failed ||
+                await db.Set<RefundAttempt>().AnyAsync(a => a.RefundId == refundId && a.AttemptNumber > attempt.AttemptNumber, token))
+                return false;
             var now = clock.UtcNow;
 
             attempt.AttemptStatus = resolvedStatus;
@@ -158,7 +162,8 @@ public sealed class PaymentRefundService(
         }, cancellationToken);
 
         await RefreshCancellationSettlementIfResolvedAsync(refundInfo.BookingId, cancellationToken);
-        return resolvedStatus;
+        return await db.Set<Refund>().AsNoTracking().Where(r => r.Id == refundId)
+            .Select(r => r.RefundStatus).SingleAsync(cancellationToken);
     }
 
     private async Task<RefundRequestData?> PrepareAttemptAsync(
@@ -182,8 +187,9 @@ public sealed class PaymentRefundService(
             .SingleAsync(t => t.Id == refund.TransactionId, cancellationToken);
         var attemptId = Guid.NewGuid();
 
-        if (refund.RefundMethod == RefundMethod.CashSimulated)
+        if (transaction.IsSimulated || refund.RefundMethod == RefundMethod.CashSimulated)
         {
+            refund.RefundMethod = RefundMethod.CashSimulated;
             // Simulated reversal: nothing leaves the system.
             db.Set<RefundAttempt>().Add(new RefundAttempt
             {
@@ -235,8 +241,10 @@ public sealed class PaymentRefundService(
             return;
 
         var totalSucceededRefunds = await db.Set<Refund>()
-            .Where(r => r.TransactionId == transaction.Id && r.RefundStatus == RefundStatus.Succeeded)
+            .Where(r => r.TransactionId == transaction.Id && r.Id != refund.Id && r.RefundStatus == RefundStatus.Succeeded)
             .SumAsync(r => r.Amount, cancellationToken);
+        // The current refund status was set in memory; EF has not saved it yet.
+        totalSucceededRefunds += refund.Amount;
 
         if (totalSucceededRefunds >= payment.AppliedAmount)
             payment.PaymentRecordStatus = PaymentRecordStatus.Refunded;

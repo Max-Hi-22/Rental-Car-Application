@@ -62,22 +62,21 @@ public sealed class PaymentGatewayResultService(
             select s).ToListAsync(cancellationToken);
 
         var sessionIds = sessions.Select(s => s.Id).ToList();
-        var verified = await db.Set<PaymentTransaction>().AsNoTracking()
+        var verifiedTransactions = await db.Set<PaymentTransaction>().AsNoTracking()
             .Where(t => sessionIds.Contains(t.SessionId)
                 && t.TransactionStatus == PaymentTransactionStatus.VerifiedSuccess)
             .OrderBy(t => t.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (verified is not null)
-        {
-            // Already stored: make sure Booking has received it.
+            .ToListAsync(cancellationToken);
+        var verified = verifiedTransactions.FirstOrDefault();
+        Guid? verifiedId = verified?.Id;
+        DateTimeOffset? verifiedAt = verified?.GatewayPaidAt;
+        if (verified is not null && kind == PaymentKind.Advance)
             await TryDeliverAsync(verified.Id, cancellationToken);
-            return new ReconciliationResultDto(
-                ReconciliationStatuses.VerifiedSuccess, verified.Id, verified.GatewayPaidAt);
-        }
 
         var unresolved = false;
-        var open = sessions.Where(s => s.SessionStatus is PaymentSessionStatus.Pending
-            or PaymentSessionStatus.Unknown or PaymentSessionStatus.Expired);
+        var verifiedSessionIds = verifiedTransactions.Select(t => t.SessionId).ToHashSet();
+        var open = sessions.Where(s => !verifiedSessionIds.Contains(s.Id) &&
+            s.SessionStatus is (PaymentSessionStatus.Pending or PaymentSessionStatus.Unknown or PaymentSessionStatus.Closed));
 
         foreach (var session in open)
         {
@@ -107,8 +106,9 @@ public sealed class PaymentGatewayResultService(
                 {
                     await TryDeliverAsync(outcome.OutboxId, cancellationToken);
                     await EvaluateSettlementAsync(outcome, cancellationToken);
-                    return new ReconciliationResultDto(
-                        ReconciliationStatuses.VerifiedSuccess, outcome.TransactionId, outcome.GatewayPaidAt);
+                    verifiedId ??= outcome.TransactionId;
+                    verifiedAt ??= outcome.GatewayPaidAt;
+                    continue;
                 }
                 unresolved = true;
                 continue;
@@ -132,6 +132,8 @@ public sealed class PaymentGatewayResultService(
         if (!unresolved)
             await RefreshCancellationSettlementAsync(bookingId, cancellationToken);
 
+        if (verifiedId is not null)
+            return new ReconciliationResultDto(ReconciliationStatuses.VerifiedSuccess, verifiedId, verifiedAt);
         return unresolved
             ? new ReconciliationResultDto(ReconciliationStatuses.Unknown, null, null)
             : new ReconciliationResultDto(ReconciliationStatuses.DefinitiveUnpaid, null, null);
@@ -161,7 +163,7 @@ public sealed class PaymentGatewayResultService(
             if (session.PaymentMethod != PaymentMethod.Vnpay)
                 return new GatewayRecordOutcome(Unsupported, null, null, null);
             var now = clock.UtcNow;
-            var isOpen = session.SessionStatus is PaymentSessionStatus.Pending or PaymentSessionStatus.Unknown;
+            var isOpen = session.SessionStatus is PaymentSessionStatus.Pending or PaymentSessionStatus.Unknown or PaymentSessionStatus.Closed;
 
             if (result.Status != "SUCCESS")
             {
@@ -274,7 +276,7 @@ public sealed class PaymentGatewayResultService(
         {
             await locks.AcquireAsync($"payment:{session.BookingId:D}", token);
             var stored = await db.Set<PaymentSession>().SingleAsync(s => s.Id == session.Id, token);
-            if (stored.SessionStatus is PaymentSessionStatus.Pending or PaymentSessionStatus.Unknown)
+            if (stored.SessionStatus is PaymentSessionStatus.Pending or PaymentSessionStatus.Unknown or PaymentSessionStatus.Closed)
             {
                 stored.SessionStatus = target;
                 stored.ClosedAt = clock.UtcNow;

@@ -34,8 +34,17 @@ public sealed class PaymentRemainingService(
         if (method == PaymentMethod.Vnpay && string.IsNullOrWhiteSpace(returnUrl))
             throw new PaymentException("PROVIDER_NOT_CONFIGURED", 503);
 
+        // Authorize before any gateway reconciliation or other side effects.
+        var initialEligibility = await bookings.GetPaymentEligibilityAsync(bookingId, PaymentKind.Remaining, cancellationToken);
+        if (initialEligibility.RenterId != renterId)
+            throw new PaymentException("RESOURCE_NOT_FOUND", 404);
+        if (!initialEligibility.IsEligible || initialEligibility.HasBlockingException)
+            throw new PaymentException(initialEligibility.ReasonCode ?? "PAYMENT_NOT_ELIGIBLE", 409);
+
         // Settle any abandoned gateway session first, so the customer can switch method.
-        await gatewayResults.ReconcileAsync(bookingId, PaymentKind.Remaining, cancellationToken);
+        var reconciliation = await gatewayResults.ReconcileAsync(bookingId, PaymentKind.Remaining, cancellationToken);
+        if (reconciliation.Status == ReconciliationStatuses.Unknown)
+            throw new PaymentException("PAYMENT_RECONCILIATION_PENDING", 409);
 
         // Step 1: store the session intent under the payment lock. No gateway call inside this transaction.
         var session = await unitOfWork.ExecuteAsync(async token =>
@@ -59,7 +68,8 @@ public sealed class PaymentRemainingService(
             // Only one balance method at a time.
             var hasActive = await db.Set<PaymentSession>().AsNoTracking().AnyAsync(s =>
                 s.PaymentId == payment.Id
-                && (s.SessionStatus == PaymentSessionStatus.Pending || s.SessionStatus == PaymentSessionStatus.Unknown), token);
+                && (s.SessionStatus == PaymentSessionStatus.Pending || s.SessionStatus == PaymentSessionStatus.Unknown ||
+                    (s.PaymentMethod == PaymentMethod.Vnpay && s.SessionStatus == PaymentSessionStatus.Closed)), token);
             if (hasActive)
                 throw new PaymentException("PAYMENT_SESSION_ACTIVE", 409);
 

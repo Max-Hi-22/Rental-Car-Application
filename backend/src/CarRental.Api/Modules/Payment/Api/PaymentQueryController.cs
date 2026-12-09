@@ -61,6 +61,7 @@ public sealed class PaymentQueryController(PaymentQueryService queries) : Contro
         return Ok(Wrap(data, "Lấy lịch sử giao dịch cá nhân thành công."));
     }
 
+    [Authorize(Roles = RoleNames.VehicleOwner)]
     [HttpGet("api/v1/owner/settlements")]
     public async Task<ActionResult<ApiResponse<PagedDto<OwnerSettlementDto>>>> GetOwnerSettlements(
         [FromQuery] SettlementStatus? status, [FromQuery] DateTimeOffset? fromDate,

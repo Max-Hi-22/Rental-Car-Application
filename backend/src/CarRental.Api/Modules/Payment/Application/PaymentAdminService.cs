@@ -98,7 +98,9 @@ public sealed class PaymentAdminService(
         {
             var advanceResult = await gatewayResults.ReconcileAsync(bookingId, PaymentKind.Advance, cancellationToken);
             var remainingResult = await gatewayResults.ReconcileAsync(bookingId, PaymentKind.Remaining, cancellationToken);
-            result = advanceResult.Status == ReconciliationStatuses.VerifiedSuccess ? advanceResult : remainingResult;
+            result = advanceResult.Status == ReconciliationStatuses.Unknown ? advanceResult
+                : remainingResult.Status == ReconciliationStatuses.Unknown ? remainingResult
+                : advanceResult.Status == ReconciliationStatuses.VerifiedSuccess ? advanceResult : remainingResult;
         }
 
         await bookingService.TryCompletePendingCancellationSettlementAsync(bookingId, cancellationToken);

@@ -49,8 +49,12 @@ public sealed class PaymentRefundWorker(
         foreach (var id in pendingRefundIds)
             await refundService.ProcessRefundAsync(id, cancellationToken);
 
+        var staleBefore = DateTimeOffset.UtcNow.AddMinutes(-2);
         var unknownRefundIds = await db.Set<Refund>().AsNoTracking()
-            .Where(r => r.RefundStatus == RefundStatus.Unknown)
+            .Where(r => r.RefundStatus == RefundStatus.Unknown ||
+                (r.RefundStatus == RefundStatus.Pending && db.Set<RefundAttempt>().Any(a =>
+                    a.RefundId == r.Id && a.RequestedAt <= staleBefore &&
+                    (a.AttemptStatus == RefundStatus.Pending || a.AttemptStatus == RefundStatus.Unknown))))
             .OrderBy(r => r.CreatedAt)
             .Select(r => r.Id)
             .Take(25)
