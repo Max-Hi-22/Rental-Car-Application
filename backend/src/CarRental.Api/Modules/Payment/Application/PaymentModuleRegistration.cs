@@ -23,6 +23,7 @@ public static class PaymentModuleRegistration
         services.AddScoped<PaymentQueryService>();
         services.AddHostedService<PaymentInboxWorker>();
         services.AddScoped<PaymentAdminService>();
+        services.AddHostedService<PaymentReminderWorker>();
         return services;
     }
 }
