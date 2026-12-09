@@ -1,4 +1,5 @@
 using CarRental.Api.Modules.Account.Domain;
+using CarRental.Api.Modules.Vehicle.Application;
 using CarRental.Api.Shared.Contracts;
 using CarRental.Api.Shared.Errors;
 using CarRental.Api.Shared.Persistence;
@@ -9,7 +10,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("CarRentalDb")
     ?? throw new InvalidOperationException("Configure ConnectionStrings:CarRentalDb using user-secrets or environment variables.");
@@ -72,12 +72,19 @@ builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
     };
 });
 builder.Services.AddOpenApi();
+builder.Services.AddOpenApi();
+builder.Services.AddVehicleModule();
+
 var app = builder.Build();
+
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
+
 app.UseExceptionHandler(GlobalExceptionHandler.CreateOptions());
+
 // HTTP is retained only for the existing local public-shell test. JWT is HTTPS-only.
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.Run();
+
 public partial class Program { }
