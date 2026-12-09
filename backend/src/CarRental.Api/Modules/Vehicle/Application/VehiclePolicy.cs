@@ -1,14 +1,11 @@
 using CarRental.Api.Modules.Vehicle.Domain;
 using CarRental.Api.Shared.Contracts;
+using CarRental.Api.Shared.Errors;
 using CarRental.Api.Shared.Contracts.Enums;
 
 namespace CarRental.Api.Modules.Vehicle.Application;
 
-public sealed class VehicleException(string code, int status = 409) : Exception(code)
-{
-    public string Code { get; } = code;
-    public int Status { get; } = status;
-}
+public sealed class VehicleException(string code, int status = 409) : BusinessException(code, status);
 public static class VehiclePolicy
 {
     public static string NormalizePlate(string? plate)
