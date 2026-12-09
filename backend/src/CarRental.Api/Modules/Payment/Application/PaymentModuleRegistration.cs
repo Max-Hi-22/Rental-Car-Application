@@ -11,6 +11,7 @@ public static class PaymentModuleRegistration
         services.AddScoped<IPaymentQuoteService, PaymentQuoteService>();
         services.AddOptions<VnPayOptions>().BindConfiguration("VnPay");
         services.AddScoped<IPaymentGateway, VnPayGateway>();
+        services.AddScoped<PaymentSummaryService>();
         return services;
     }
 }
