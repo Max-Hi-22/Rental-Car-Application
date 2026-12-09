@@ -14,6 +14,7 @@ public static class PaymentModuleRegistration
             client.Timeout = TimeSpan.FromSeconds(15));
         services.AddScoped<PaymentSummaryService>();
         services.AddScoped<IPaymentBookingService, PaymentBookingService>();
+                services.AddScoped<PaymentSessionService>();
         return services;
     }
 }
