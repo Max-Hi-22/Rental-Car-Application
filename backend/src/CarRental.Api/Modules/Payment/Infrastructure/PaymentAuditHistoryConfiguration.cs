@@ -1,5 +1,6 @@
 using CarRental.Api.Modules.Account.Domain;
 using CarRental.Api.Modules.Payment.Domain;
+using CarRental.Api.Modules.Booking.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -29,5 +30,6 @@ public sealed class PaymentAuditHistoryConfiguration : IEntityTypeConfiguration<
         e.HasIndex(x => x.RecordedAt);
 
         e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ActorId);
+        e.HasOne<RentalBooking>().WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.NoAction);
     }
 }

@@ -288,6 +288,34 @@ public sealed class PaymentBookingService(
     public Task OnExceptionChangedAsync(Guid bookingId, CancellationToken cancellationToken)
         => EvaluateSettlementUnderLockAsync(bookingId, cancellationToken);
 
+    // Completes a cancellation settlement once all unresolved gateway sessions, transactions, and refunds are settled.
+    public Task TryCompletePendingCancellationSettlementAsync(Guid bookingId, CancellationToken cancellationToken)
+        => unitOfWork.ExecuteAsync(async token =>
+        {
+            await locks.AcquireAsync($"payment:{bookingId:D}", token);
+
+            var settlement = await db.Set<CancellationSettlement>()
+                .SingleOrDefaultAsync(s => s.BookingId == bookingId, token);
+            if (settlement is null || !settlement.ReconciliationPending) return true;
+
+            if (await HasUnresolvedAsync(bookingId, null, token)) return true;
+
+            var hasUnresolvedRefund = await db.Set<Refund>().AsNoTracking()
+                .AnyAsync(r => r.BookingId == bookingId
+                    && (r.RefundStatus == RefundStatus.Pending || r.RefundStatus == RefundStatus.Unknown), token);
+            if (hasUnresolvedRefund) return true;
+
+            var now = clock.UtcNow;
+            var snapshot = await bookings.GetBookingFinancialSnapshotAsync(bookingId, token);
+            settlement.ReconciliationPending = false;
+            settlement.SettledAt = now;
+
+            await RecordCancellationFeeAsync(snapshot, settlement, now, token);
+            AddAudit(bookingId, "CANCELLATION_SETTLEMENT", settlement.Id,
+                "RECONCILIATION_PENDING", "SETTLED", "RECONCILIATION", null, now);
+            return true;
+        }, cancellationToken);
+
     private Task EvaluateSettlementUnderLockAsync(Guid bookingId, CancellationToken cancellationToken)
         => unitOfWork.ExecuteAsync(async token =>
         {
@@ -468,7 +496,8 @@ public sealed class PaymentBookingService(
                 ? RefundMethod.Vnpay
                 : RefundMethod.CashSimulated,
             RefundStatus = RefundStatus.Pending,
-            ReasonCode = reasonCode
+            ReasonCode = reasonCode,
+            CreatedAt = now
         });
     }
 

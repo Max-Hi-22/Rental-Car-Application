@@ -129,6 +129,9 @@ public sealed class PaymentGatewayResultService(
                 cancellationToken);
         }
 
+        if (!unresolved)
+            await RefreshCancellationSettlementAsync(bookingId, cancellationToken);
+
         return unresolved
             ? new ReconciliationResultDto(ReconciliationStatuses.Unknown, null, null)
             : new ReconciliationResultDto(ReconciliationStatuses.DefinitiveUnpaid, null, null);
@@ -278,6 +281,7 @@ public sealed class PaymentGatewayResultService(
             }
             return true;
         }, cancellationToken);
+
     // The remaining balance is applied here directly: Booking does not decide it.
     private async Task<GatewayRecordOutcome> ApplyRemainingAsync(
         PaymentRecord payment, PaymentSession session, PaymentTransaction transaction,
@@ -333,7 +337,8 @@ public sealed class PaymentGatewayResultService(
             Amount = transaction.Amount,
             RefundMethod = RefundMethod.Vnpay,
             RefundStatus = RefundStatus.Pending,
-            ReasonCode = reason
+            ReasonCode = reason,
+            CreatedAt = now
         });
         return new GatewayRecordOutcome(Recorded, transaction.Id, transaction.GatewayPaidAt, null);
     }
@@ -350,6 +355,20 @@ public sealed class PaymentGatewayResultService(
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Settlement evaluation failed for booking {BookingId}.", bookingId);
+        }
+    }
+
+    private async Task RefreshCancellationSettlementAsync(Guid bookingId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var bookingService = services.GetService<PaymentBookingService>();
+            if (bookingService is not null)
+                await bookingService.TryCompletePendingCancellationSettlementAsync(bookingId, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Cancellation settlement refresh failed for booking {BookingId}.", bookingId);
         }
     }
 }

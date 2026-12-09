@@ -1,4 +1,5 @@
 using CarRental.Api.Modules.Payment.Domain;
+using CarRental.Api.Modules.Booking.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -24,6 +25,8 @@ public sealed class CancellationSettlementConfiguration : IEntityTypeConfigurati
         e.HasIndex(x => x.CancellationId).IsUnique();
         e.HasIndex(x => x.BookingId);
         e.HasIndex(x => x.ReconciliationPending);
+        e.HasOne<RentalBooking>().WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.NoAction);
+        e.HasOne<BookingCancellation>().WithMany().HasForeignKey(x => x.CancellationId).OnDelete(DeleteBehavior.NoAction);
         // Foreign keys to bookings and cancellations are added once those entities are on the integration branch.
     }
 }
