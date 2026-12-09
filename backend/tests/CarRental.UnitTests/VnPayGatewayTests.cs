@@ -14,13 +14,13 @@ public class VnPayGatewayTests
     private const string Secret = "TESTSECRETKEY";
     private const string Tmn = "TESTTMN1";
 
-    private static VnPayGateway Create(string secret = Secret)
+private static VnPayGateway Create(string secret = Secret)
         => new(Options.Create(new VnPayOptions
         {
             TmnCode = Tmn,
             HashSecret = secret,
             PaymentUrl = "https://sandbox.example/vpcpay.html"
-        }));
+        }), new HttpClient());
 
     private static string Hash(IEnumerable<KeyValuePair<string, string>> items)
     {
@@ -64,7 +64,7 @@ public class VnPayGatewayTests
     [Fact]
     public async Task CreateSessionAsync_WhenNotConfigured_ThrowsProviderNotConfigured()
     {
-        var gateway = new VnPayGateway(Options.Create(new VnPayOptions()));
+        var gateway = new VnPayGateway(Options.Create(new VnPayOptions()), new HttpClient());
         var request = new GatewaySessionRequest("REF1", 100_000, DateTimeOffset.UtcNow, "https://x.test/r", "127.0.0.1");
 
         var ex = await Assert.ThrowsAsync<PaymentException>(() => gateway.CreateSessionAsync(request, CancellationToken.None));

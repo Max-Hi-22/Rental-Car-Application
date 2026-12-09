@@ -1,6 +1,6 @@
+using CarRental.Api.Modules.Payment.Infrastructure;
 using CarRental.Api.Shared.Contracts;
 using Microsoft.Extensions.DependencyInjection;
-using CarRental.Api.Modules.Payment.Infrastructure;
 
 namespace CarRental.Api.Modules.Payment.Application;
 
@@ -9,8 +9,12 @@ public static class PaymentModuleRegistration
     public static IServiceCollection AddPaymentModule(this IServiceCollection services)
     {
         services.AddScoped<IPaymentQuoteService, PaymentQuoteService>();
-        services.AddOptions<VnPayOptions>().BindConfiguration("VnPay");
-        services.AddScoped<IPaymentGateway, VnPayGateway>();
+        services.AddOptions<VnPayOptions>().BindConfiguration(VnPayOptions.SectionName);
+        services.AddHttpClient<IPaymentGateway, VnPayGateway>(client =>
+            client.Timeout = TimeSpan.FromSeconds(15));
+        services.AddScoped<PaymentSummaryService>();
+        services.AddScoped<IPaymentBookingService, PaymentBookingService>();
+                services.AddScoped<PaymentSessionService>();
         return services;
     }
 }
