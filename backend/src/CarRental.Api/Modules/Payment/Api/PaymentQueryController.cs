@@ -1,5 +1,6 @@
 using CarRental.Api.Modules.Payment.Application;
 using CarRental.Api.Shared.Contracts;
+using CarRental.Api.Shared.Contracts.Enums;
 using CarRental.Api.Shared.Errors;
 using CarRental.Api.Shared.Security;
 using Microsoft.AspNetCore.Authorization;
@@ -39,4 +40,16 @@ public sealed class PaymentQueryController(PaymentQueryService queries) : Contro
 
     private ApiResponse<T> Wrap<T>(T data, string message)
         => new(true, message, data, Array.Empty<ApiError>(), HttpContext.TraceIdentifier);
+    [HttpGet("api/v1/owner/settlements")]
+    public async Task<ActionResult<ApiResponse<PagedDto<OwnerSettlementDto>>>> GetOwnerSettlements(
+        [FromQuery] SettlementStatus? status, [FromQuery] DateTimeOffset? fromDate,
+        [FromQuery] DateTimeOffset? toDate, [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
+    {
+        if (!TryGetAccountId(out var accountId)) return Unauthorized();
+
+        var data = await queries.GetOwnerSettlementsAsync(
+            accountId, status, fromDate, toDate, page, pageSize, cancellationToken);
+        return Ok(Wrap(data, "Lấy quyết toán thành công."));
+    }
 }
