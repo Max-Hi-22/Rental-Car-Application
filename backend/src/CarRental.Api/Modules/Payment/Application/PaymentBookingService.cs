@@ -13,7 +13,8 @@ public sealed class PaymentBookingService(
     IUnitOfWork unitOfWork,
     ISharedLock locks,
     IBookingPaymentReader bookings,
-    PaymentSummaryService summaries) : IPaymentBookingService
+    PaymentSummaryService summaries,
+    PaymentGatewayResultService gatewayResults) : IPaymentBookingService
 {
     // Joins the caller's transaction: the caller holds the payment lock and owns the commit.
     public async Task InitializeObligationsAsync(
@@ -45,9 +46,8 @@ public sealed class PaymentBookingService(
     public Task<PaymentSummaryDto> GetPaymentSummaryAsync(Guid bookingId, CancellationToken cancellationToken)
         => summaries.GetPaymentSummaryAsync(bookingId, cancellationToken);
 
-    // Not implemented yet.
     public Task<ReconciliationResultDto> ReconcileAdvanceAsync(Guid bookingId, CancellationToken cancellationToken)
-        => throw new NotImplementedException();
+        => gatewayResults.ReconcileAdvanceAsync(bookingId, cancellationToken);
 
     // Joins the Booking transaction that is already holding the payment lock. Never commits.
     public async Task ApplyBookingPaymentDecisionAsync(
