@@ -4,6 +4,7 @@ using CarRental.Api.Shared.Errors;
 using CarRental.Api.Shared.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using CarRental.Api.Shared.Contracts.Enums;
 
 namespace CarRental.Api.Modules.Payment.Api;
 
@@ -33,9 +34,21 @@ public sealed class PaymentSessionsController(PaymentSessionService sessions) : 
         return Ok(Wrap(data, "Lấy phiên thanh toán thành công."));
     }
 
+    [HttpPost("api/v1/bookings/{bookingId:guid}/payments/remaining/sessions")]
+    public async Task<ActionResult<ApiResponse<PaymentSessionDto>>> CreateRemainingSession(
+        Guid bookingId, [FromBody] CreateRemainingSessionRequest request,
+        [FromServices] PaymentRemainingService remaining, CancellationToken cancellationToken)
+    {
+        if (!TryGetAccountId(out var accountId)) return Unauthorized();
+
+        var data = await remaining.CreateRemainingSessionAsync(
+            bookingId, accountId, request.PaymentMethod, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, Wrap(data, "Tạo phiên thanh toán thành công."));
+    }
     private bool TryGetAccountId(out Guid accountId)
         => Guid.TryParse(User.FindFirst(AuthClaimNames.AccountId)?.Value, out accountId);
 
     private ApiResponse<PaymentSessionDto> Wrap(PaymentSessionDto data, string message)
         => new(true, message, data, Array.Empty<ApiError>(), HttpContext.TraceIdentifier);
 }
+public sealed record CreateRemainingSessionRequest(PaymentMethod PaymentMethod);
