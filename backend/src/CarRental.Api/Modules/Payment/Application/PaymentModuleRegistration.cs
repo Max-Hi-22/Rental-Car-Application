@@ -16,6 +16,7 @@ public static class PaymentModuleRegistration
         services.AddScoped<IPaymentBookingService, PaymentBookingService>();
         services.AddScoped<PaymentSessionService>();
         services.AddScoped<PaymentGatewayResultService>();
+        services.AddHostedService<PaymentOutboxWorker>();
         return services;
     }
 }
