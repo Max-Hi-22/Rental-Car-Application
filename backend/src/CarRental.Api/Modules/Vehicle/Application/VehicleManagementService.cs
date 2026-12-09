@@ -101,13 +101,29 @@ public sealed class VehicleManagementService(AppDbContext db, IUnitOfWork uow, I
             var v=await LockVehicle(id,actor,false,token);VehiclePolicy.RequireVersion(v.Version,r.Version);
             if (v.ListingStatus==ListingStatus.Suspended || v.ApprovalStatus==ApprovalStatus.Pending) throw new VehicleException("VEHICLE_EDIT_BLOCKED");
             var critical=VehiclePolicy.CriticalChanged(v,r);
-            if (critical) {
-                await NoObligations(v,token);
-                if (await db.Set<VehicleListing>().AnyAsync(x => x.Id!=id && x.NormalizedLicensePlate==VehiclePolicy.NormalizePlate(r.LicensePlate),token)) throw new VehicleException("PLATE_ALREADY_REGISTERED");
-                // A plate change cannot prove physical identity. Require a separate Admin resolution workflow.
-                if (v.NormalizedLicensePlate!=VehiclePolicy.NormalizePlate(r.LicensePlate)) throw new VehicleException("IDENTITY_REVIEW_REQUIRED");
-                v.ApprovalStatus=ApprovalStatus.Draft;v.ListingStatus=ListingStatus.Hidden;v.ApprovalReason=null;
-                EligibilityEvent(v,"VEHICLE_CRITICAL_CHANGE",false);
+            if (critical)
+            {
+                await NoObligations(v, token);
+
+                var normalizedPlate = VehiclePolicy.NormalizePlate(r.LicensePlate);
+
+                if (normalizedPlate != v.NormalizedLicensePlate)
+                {
+                    var plateExists = await db.Set<VehicleListing>()
+                        .AnyAsync(x => x.Id != id
+                            && x.NormalizedLicensePlate == normalizedPlate, token);
+
+                    if (plateExists)
+                        throw new VehicleException("PLATE_ALREADY_REGISTERED");
+                }
+
+                // Critical changes require Admin reapproval.
+                // Preserve the existing physical vehicle identity.
+                v.ApprovalStatus = ApprovalStatus.Draft;
+                v.ListingStatus = ListingStatus.Hidden;
+                v.ApprovalReason = null;
+
+                EligibilityEvent(v, "VEHICLE_CRITICAL_CHANGE", false);
             }
             if(v.HourlyRate!=r.HourlyRate||v.DailyRate!=r.DailyRate)v.PriceVersion=checked(v.PriceVersion+1);
             Apply(v,r);History(v,actor,"VEHICLE_UPDATED");return true;
