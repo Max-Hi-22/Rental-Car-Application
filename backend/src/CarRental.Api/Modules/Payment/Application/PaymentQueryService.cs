@@ -1,5 +1,6 @@
 using CarRental.Api.Modules.Payment.Domain;
 using CarRental.Api.Shared.Contracts;
+using CarRental.Api.Shared.Contracts.Enums;
 using CarRental.Api.Shared.Errors;
 using CarRental.Api.Shared.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -65,5 +66,50 @@ public sealed class PaymentQueryService(
         // Hide the existence of bookings that belong to other accounts.
         if (snapshot.RenterId != accountId && snapshot.OwnerId != accountId)
             throw new PaymentException("RESOURCE_NOT_FOUND", 404);
+    }
+        public async Task<PagedDto<OwnerSettlementDto>> GetOwnerSettlementsAsync(
+        Guid ownerId, SettlementStatus? status, DateTimeOffset? from, DateTimeOffset? to,
+        int page, int pageSize, CancellationToken cancellationToken)
+    {
+        page = Math.Max(1, page);
+        pageSize = pageSize <= 0 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
+
+        // The owner comes from the authenticated account, never from the request.
+        var query = db.Set<OwnerSettlement>().AsNoTracking().Where(s => s.OwnerId == ownerId);
+        if (status is { } st) query = query.Where(s => s.SettlementStatus == st);
+        if (from is { } f) query = query.Where(s => s.RecognizedAt >= f);
+        if (to is { } t) query = query.Where(s => s.RecognizedAt < t);
+
+        var total = await query.CountAsync(cancellationToken);
+        var settlements = await query
+            .OrderByDescending(s => s.RecognizedAt)
+            .ThenBy(s => s.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        var ids = settlements.Select(s => s.Id).ToList();
+        var entries = await db.Set<OwnerSettlementEntry>().AsNoTracking()
+            .Where(e => ids.Contains(e.SettlementId))
+            .ToListAsync(cancellationToken);
+
+        var items = settlements.Select(s =>
+        {
+            var lines = entries.Where(e => e.SettlementId == s.Id).ToList();
+            long Sum(string kind) => lines.Where(e => e.EntryKind == kind).Sum(e => e.Amount);
+
+            var customer = Sum(OwnerSettlementEntryKinds.CustomerRental);
+            var subsidy = Sum(OwnerSettlementEntryKinds.AdminSubsidy);
+            var fee = Sum(OwnerSettlementEntryKinds.CancellationFee);
+            var reversal = Sum(OwnerSettlementEntryKinds.Reversal);
+
+            return new OwnerSettlementDto(
+                s.BookingId, s.OwnerId, s.SettlementStatus,
+                customer, subsidy, fee, customer + subsidy + fee + reversal,
+                s.RecognizedAt, true);
+        }).ToList();
+
+        return new PagedDto<OwnerSettlementDto>(
+            items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 }
