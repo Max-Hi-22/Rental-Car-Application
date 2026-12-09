@@ -23,7 +23,7 @@ public static class EmailOtpPolicy
     // Caller persists the result under the account lock, even when verification fails.
     public static bool TryConsume(AccountActionToken token, string code, byte[] masterKey, DateTimeOffset now)
     {
-        if (token.Purpose != "EMAIL_VERIFY" || token.UsedAt is not null || token.ExpiresAt <= now || token.FailedAttempts >= MaxAttempts || !IsCode(code)) return false;
+        if (token.Purpose is not ("EMAIL_VERIFY" or "EMAIL_CHANGE") || token.UsedAt is not null || token.ExpiresAt <= now || token.FailedAttempts >= MaxAttempts || !IsCode(code)) return false;
         var valid = CryptographicOperations.FixedTimeEquals(token.TokenHash, Hash(masterKey, token.Id, token.AccountId, code));
         if (valid) token.UsedAt = now;
         else if (++token.FailedAttempts >= MaxAttempts) token.UsedAt = now;

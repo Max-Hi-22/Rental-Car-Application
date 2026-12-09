@@ -34,7 +34,7 @@ public sealed class AccountEmailSender(IConfiguration config, AccountMailSink si
             if (Mode == "DevSink") { await sink.DeliverAsync(email, purpose, token, ct); return; }
             var (subject, body) = AccountEmailContent.Build(purpose, token);
             var message = new MimeMessage();
-            message.From.Add(new MailboxAddress("Car Rental", Username));
+            message.From.Add(new MailboxAddress("MRcar", Username));
             message.To.Add(MailboxAddress.Parse(email));
             message.Subject = subject;
             message.Body = new TextPart("plain") { Text = body };
@@ -66,9 +66,9 @@ public static class AccountEmailContent
         {
             "EMAIL_VERIFY" => ("Xác minh email", 5),
             "PASSWORD_RESET" => ("Khôi phục mật khẩu", 30),
-            "EMAIL_CHANGE" => ("Xác nhận địa chỉ email mới", 30),
+            "EMAIL_CHANGE" => ("Xác nhận địa chỉ email mới", 5),
             _ => throw new ArgumentException("Unsupported email purpose.", nameof(purpose))
         };
-        return ($"[Car Rental] {title}", $"{title}\n\nMã của bạn:\n{token}\n\nMã chỉ dùng một lần, có hiệu lực trong {minutes} phút. Không chia sẻ mã này. Nếu bạn không yêu cầu, hãy bỏ qua email.\n\nCar Rental");
+        return ($"[MRcar] {title}", $"{title}\n\nMã của bạn:\n{token}\n\nMã chỉ dùng một lần, có hiệu lực trong {minutes} phút. Không chia sẻ mã này. Nếu bạn không yêu cầu, hãy bỏ qua email.\n\nMRcar");
     }
 }

@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- shared account forms, styles and hooks */
-import { useEffect, useState, type ReactNode, type FormEvent } from 'react'
+import { useEffect, useId, useState, type ReactNode, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from './useAuth'
 import { accountError } from './accountErrors'
@@ -15,7 +15,19 @@ export function Guard({ children, admin = false }: { children: ReactNode; admin?
   return <>{children}</>
 }
 export function Screen({ title, children }: { title: string; children: ReactNode }) { return <main className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6"><h1 className="text-2xl font-bold">{title}</h1>{children}</main> }
-export function Input({ label, name, type = 'text', initial, required = true, maxLength }: { label: string; name: string; type?: string; initial?: string; required?: boolean; maxLength?: number }) { return <label className="block text-sm font-medium">{label}<input className={field} name={name} type={type} defaultValue={initial} required={required} maxLength={maxLength} autoComplete={type === 'password' ? 'off' : undefined} /></label> }
+export function Input({ label, name, type = 'text', initial, required = true, maxLength, autoComplete, manualEntry = false }: { label: string; name: string; type?: string; initial?: string; required?: boolean; maxLength?: number; autoComplete?: string; manualEntry?: boolean }) {
+  const id = useId()
+  const [visible, setVisible] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const isPassword = type === 'password'
+  return <div className="block text-sm font-medium">
+    <label htmlFor={id}>{label}</label>
+    <div className="relative">
+      <input id={id} className={`${field}${isPassword ? ' pr-20' : ''}`} name={name} type={isPassword && visible ? 'text' : type} defaultValue={initial} required={required} maxLength={maxLength} autoComplete={autoComplete ?? (isPassword ? 'current-password' : undefined)} readOnly={manualEntry && !editing} onFocus={() => setEditing(true)} />
+      {isPassword && <button type="button" className="absolute inset-y-0 right-0 px-3 text-sm font-medium text-blue-700 focus-visible:outline-2 focus-visible:outline-blue-700" aria-controls={id} aria-label={`${visible ? 'Ẩn' : 'Hiện'} ${label.toLowerCase()}`} onClick={() => setVisible(value => !value)}>{visible ? 'Ẩn' : 'Hiện'}</button>}
+    </div>
+  </div>
+}
 export function getText(data: FormData, name: string) { return String(data.get(name) ?? '') }
 export function useAction() {
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [message, setMessage] = useState('')
@@ -25,10 +37,10 @@ export function useAction() {
   }
   return { busy, error, message, run }
 }
-export function ActionForm({ children, label, onSubmit, success }: { children: ReactNode; label: string; onSubmit: (data: FormData) => Promise<unknown>; success?: string }) {
+export function ActionForm({ children, label, onSubmit, success, autoComplete }: { children: ReactNode; label: string; onSubmit: (data: FormData) => Promise<unknown>; success?: string; autoComplete?: string }) {
   const action = useAction()
   function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault();const data = new FormData(event.currentTarget);void action.run(() => onSubmit(data), success) }
-  return <form className="space-y-3" onSubmit={submit}><ErrorNotice text={action.error}/>{action.message&&<p role="status" className="text-green-800">{action.message}</p>}<fieldset className="space-y-3" disabled={action.busy}>{children}<button className={button} disabled={action.busy}>{action.busy?'Đang xử lý…':label}</button></fieldset></form>
+  return <form className="space-y-3" autoComplete={autoComplete} onSubmit={submit}><ErrorNotice text={action.error}/>{action.message&&<p role="status" className="text-green-800">{action.message}</p>}<fieldset className="space-y-3" disabled={action.busy}>{children}<button className={button} disabled={action.busy}>{action.busy?'Đang xử lý…':label}</button></fieldset></form>
 }
 export function Loaded<T>({ load, children }: { load: () => Promise<T>; children: (data: T, reload: () => void) => ReactNode }) {
   const [state, setState] = useState<{ data?: T; error?: string }>({}); const [revision,setRevision]=useState(0)

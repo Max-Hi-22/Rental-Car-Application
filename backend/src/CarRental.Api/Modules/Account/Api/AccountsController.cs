@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 namespace CarRental.Api.Modules.Account.Api;
 public sealed record ChangePasswordRequest(string CurrentPassword,string NewPassword);
+public sealed record ConfirmEmailChangeRequest(string Code);
 public sealed record EmailChangeRequest(string NewEmail,string? CurrentPassword);
 public sealed record DeactivateRequest(string Reason,string ReauthProof);
 public sealed record OwnerRequest(string? Reason);
@@ -19,8 +20,8 @@ public sealed class AccountsController(AccountAuthService auth,AccountManagement
     public async Task<IActionResult> Change(ChangePasswordRequest request,CancellationToken ct){await auth.ChangePasswordAsync(Actor,request.CurrentPassword,request.NewPassword,ct);ClearRefresh();return Done("Vui lòng đăng nhập lại.");}
     [HttpPost("email-change"),EnableRateLimiting("AccountPublic")]
     public async Task<IActionResult> EmailChange(EmailChangeRequest request,CancellationToken ct){await auth.RequestEmailChangeAsync(Actor,request.NewEmail,request.CurrentPassword,ct);return Done("Kiểm tra email mới.");}
-    [HttpPost("email-change/confirm"),AllowAnonymous,EnableRateLimiting("AccountPublic")]
-    public async Task<IActionResult> ConfirmEmail(TokenRequest request,CancellationToken ct){RequireHttps();await auth.ConsumeAsync(request.Token,"EMAIL_CHANGE",null,ct);return Done("Vui lòng đăng nhập bằng email mới.");}
+    [HttpPost("email-change/confirm"),EnableRateLimiting("AccountPublic")]
+    public async Task<IActionResult> ConfirmEmail(ConfirmEmailChangeRequest request,CancellationToken ct){RequireHttps();await auth.ConfirmEmailChangeAsync(Actor,request.Code,ct);ClearRefresh();return Done("Vui lòng đăng nhập bằng email mới.");}
     [HttpPost("deactivate")] public async Task<IActionResult> Deactivate(DeactivateRequest request,CancellationToken ct){await service.DeactivateAsync(Actor,request.Reason,request.ReauthProof,ct);ClearRefresh();return Done();}
     [HttpGet("identity-documents")] public async Task<IActionResult> Documents(CancellationToken ct)=>Success(await service.DocumentsAsync(Actor,ct));
     [HttpPost("identity-documents"),Consumes("multipart/form-data"),RequestSizeLimit(6*1024*1024),EnableRateLimiting("AccountPublic")]

@@ -42,7 +42,7 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     options.User.RequireUniqueEmail = true;
     options.Password.RequiredLength = 8;
     options.Lockout.MaxFailedAccessAttempts = 5;
-    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    options.Lockout.DefaultLockoutTimeSpan = AccountLoginPolicy.Window(builder.Environment.IsDevelopment());
 
     // Authenticated Guests can sign in before email verification.
     options.SignIn.RequireConfirmedEmail = false;
@@ -146,6 +146,15 @@ builder.Services.AddVehicleModule();
 builder.Services.AddPaymentModule();
 
 var app = builder.Build();
+
+// Explicit one-shot development command; no web listener or background workers start.
+if (app.Configuration.GetValue<bool>("Demo:Seed"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var seeder = ActivatorUtilities.CreateInstance<CarRental.Api.Shared.Development.DemoDataSeeder>(scope.ServiceProvider);
+    await seeder.SeedAsync(app.Configuration["Demo:Password"] ?? "", CancellationToken.None);
+    return;
+}
 
 // Development demo administrator
 if (app.Configuration.GetValue<bool>("Account:SeedDemoAdmin"))

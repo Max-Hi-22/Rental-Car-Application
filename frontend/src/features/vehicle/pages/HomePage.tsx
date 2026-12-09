@@ -7,7 +7,7 @@ export function HomePage() {
         <div className="mx-auto max-w-6xl px-5 py-20 sm:py-28">
           <p className="mb-4 text-sm font-semibold tracking-widest text-blue-200 uppercase">Thuê xe tự lái</p>
           <h1 className="max-w-3xl text-4xl leading-tight font-bold sm:text-6xl">Chủ động hành trình.<br />Chọn xe theo nhu cầu.</h1>
-          <p className="mt-5 max-w-xl text-lg text-slate-300">Tìm phương tiện, chọn thời gian thuê và gửi yêu cầu đến chủ xe ngay trên CarRental.</p>
+          <p className="mt-5 max-w-xl text-lg text-slate-300">Tìm phương tiện, chọn thời gian thuê và gửi yêu cầu đến chủ xe ngay trên MRcar.</p>
           <Link to="/vehicles" className="mt-8 inline-block rounded-lg bg-blue-600 px-6 py-3 font-semibold hover:bg-blue-500">Khám phá xe</Link>
         </div>
       </section>

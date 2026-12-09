@@ -42,14 +42,14 @@ public sealed class AccountAuthService(AppDbContext db,UserManager<ApplicationUs
         var old=await db.Set<AccountActionToken>().Where(x=>x.AccountId==u.Id&&x.Purpose==purpose&&x.UsedAt==null).ToListAsync(ct);
         foreach(var token in old)token.UsedAt=now;
         var item=new AccountActionToken{AccountId=u.Id,Purpose=purpose,PendingEmail=pending,CreatedAt=now,ExpiresAt=now.AddMinutes(30)};
-        var raw=purpose==Verify?EmailOtpPolicy.Generate():AccountPolicy.NewToken();
-        if(purpose==Verify){item.ExpiresAt=now+EmailOtpPolicy.Lifetime;item.TokenHash=EmailOtpPolicy.Hash(SigningKey(),item.Id,u.Id,raw);}
+        var raw=(purpose is Verify or ChangeEmail) ? EmailOtpPolicy.Generate() : AccountPolicy.NewToken();
+        if(purpose is Verify or ChangeEmail){item.ExpiresAt=now+EmailOtpPolicy.Lifetime;item.TokenHash=EmailOtpPolicy.Hash(SigningKey(),item.Id,u.Id,raw);}
         else item.TokenHash=AccountPolicy.Hash(raw);
         db.Add(item);return raw;
     }
     public async Task<AccountProfileDto> RegisterAsync(RegisterAccountRequest request,CancellationToken ct)
     {
-        mail.RequireEnabled();var email=AccountPolicy.Email(request.Email);AccountPolicy.Password(request.Password);
+        _=SigningKey();var email=AccountPolicy.Email(request.Email);AccountPolicy.Password(request.Password);
         var name=AccountPolicy.Text(request.DisplayName,100,true);var phone=AccountPolicy.Text(request.Phone,32);
         var result=await uow.ExecuteAsync(async token=>{
             await LockEmail(email,token);
@@ -89,7 +89,8 @@ public sealed class AccountAuthService(AppDbContext db,UserManager<ApplicationUs
             if(await users.FindByEmailAsync(newEmail)!=null)throw new BusinessException("EMAIL_ALREADY_EXISTS",409);
             return await CreateActionAsync(u,ChangeEmail,newEmail,token);
         },ct);
-        if(raw!=null)await mail.DeliverAsync(newEmail,ChangeEmail,raw,ct);
+        if(raw is null)throw new BusinessException("EMAIL_RESEND_COOLDOWN",429);
+        await mail.DeliverAsync(newEmail,ChangeEmail,raw,ct);
     }
     public async Task VerifyEmailAsync(string email,string code,CancellationToken ct)
     {
@@ -110,26 +111,44 @@ public sealed class AccountAuthService(AppDbContext db,UserManager<ApplicationUs
         // Throw only after commit so a wrong code consumes one attempt permanently.
         if(!verified)throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
     }
+    public async Task ConfirmEmailChangeAsync(Guid id,string code,CancellationToken ct)
+    {
+        if(!EmailOtpPolicy.IsCode(code))throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
+        var key=SigningKey();
+        var candidate=await db.Set<AccountActionToken>().AsNoTracking()
+            .Where(x=>x.AccountId==id&&x.Purpose==ChangeEmail)
+            .OrderByDescending(x=>x.CreatedAt).ThenByDescending(x=>x.Id).FirstOrDefaultAsync(ct);
+        if(candidate?.PendingEmail is null)throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
+        var pendingEmail=candidate.PendingEmail;
+        var verified=await uow.ExecuteAsync(async token=>{
+            await LockEmail(pendingEmail,token);await LockAccount(id,token);
+            var u=await User(id,token);RequireActive(u);
+            var action=await db.Set<AccountActionToken>().Where(x=>x.AccountId==id&&x.Purpose==ChangeEmail)
+                .OrderByDescending(x=>x.CreatedAt).ThenByDescending(x=>x.Id).FirstOrDefaultAsync(token);
+            if(action is null||action.Id!=candidate.Id||!EmailOtpPolicy.TryConsume(action,code,key,clock.UtcNow))return false;
+            if(await users.FindByEmailAsync(pendingEmail)!=null)throw new BusinessException("EMAIL_ALREADY_EXISTS",409);
+            u.Email=pendingEmail;u.UserName=pendingEmail;u.EmailConfirmed=true;
+            Check(await users.UpdateAsync(u));await stateWriter.RevokeAsync(u,token);
+            var stale=await db.Set<AccountActionToken>().Where(x=>x.AccountId==id&&x.Id!=action.Id&&x.UsedAt==null).ToListAsync(token);
+            foreach(var item in stale)item.UsedAt=clock.UtcNow;
+            await stateWriter.RecordAsync(u,id,"EMAIL_CHANGE_COMPLETED",token);return true;
+        },ct);
+        if(!verified)throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
+    }
     public async Task ConsumeAsync(string raw,string purpose,string? newPassword,CancellationToken ct)
     {
-        if((purpose!=Reset&&purpose!=ChangeEmail)||raw.Length!=64)throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
-        if(purpose==Reset)AccountPolicy.Password(newPassword??"");
+        if(purpose!=Reset||raw.Length!=64)throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
+        AccountPolicy.Password(newPassword??"");
         var hash=AccountPolicy.Hash(raw);
-        var candidate=await db.Set<AccountActionToken>().AsNoTracking().SingleOrDefaultAsync(x=>x.TokenHash==hash&&x.Purpose==purpose,ct)??throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
+        var candidate=await db.Set<AccountActionToken>().AsNoTracking().SingleOrDefaultAsync(x=>x.TokenHash==hash&&x.Purpose==Reset,ct)??throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
         await uow.ExecuteAsync(async token=>{
-            if(purpose==ChangeEmail)await LockEmail(candidate.PendingEmail!,token);
             await LockAccount(candidate.AccountId,token);
             var t=await db.Set<AccountActionToken>().SingleAsync(x=>x.Id==candidate.Id,token);var u=await User(t.AccountId,token);
             if(t.UsedAt!=null||t.ExpiresAt<=clock.UtcNow||u.AccountStatus!=AccountStatus.Active)throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
-            if(purpose==Reset){Check(await users.ResetPasswordAsync(u,await users.GeneratePasswordResetTokenAsync(u),newPassword!));await stateWriter.RevokeAsync(u,token);
-                var stale=await db.Set<AccountActionToken>().Where(x=>x.AccountId==u.Id&&x.Id!=t.Id&&x.UsedAt==null).ToListAsync(token);foreach(var item in stale)item.UsedAt=clock.UtcNow;
-            }
-            else if(purpose==ChangeEmail){
-                if(t.PendingEmail is null||await users.FindByEmailAsync(t.PendingEmail)!=null)throw new BusinessException("EMAIL_ALREADY_EXISTS",409);
-                u.Email=t.PendingEmail;u.UserName=t.PendingEmail;u.EmailConfirmed=true;Check(await users.UpdateAsync(u));await stateWriter.RevokeAsync(u,token);
-                var stale=await db.Set<AccountActionToken>().Where(x=>x.AccountId==u.Id&&x.Id!=t.Id&&x.UsedAt==null).ToListAsync(token);foreach(var item in stale)item.UsedAt=clock.UtcNow;
-            }else throw new BusinessException("TOKEN_INVALID_OR_EXPIRED",400);
-            t.UsedAt=clock.UtcNow;await stateWriter.RecordAsync(u,u.Id,purpose+"_COMPLETED",token);return true;
+            Check(await users.ResetPasswordAsync(u,await users.GeneratePasswordResetTokenAsync(u),newPassword!));await stateWriter.RevokeAsync(u,token);
+            var stale=await db.Set<AccountActionToken>().Where(x=>x.AccountId==u.Id&&x.Id!=t.Id&&x.UsedAt==null).ToListAsync(token);
+            foreach(var item in stale)item.UsedAt=clock.UtcNow;
+            t.UsedAt=clock.UtcNow;await stateWriter.RecordAsync(u,u.Id,Reset+"_COMPLETED",token);return true;
         },ct);
     }
     public async Task ChangePasswordAsync(Guid id,string current,string next,CancellationToken ct)

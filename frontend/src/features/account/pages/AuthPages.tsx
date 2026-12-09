@@ -1,19 +1,84 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { ApiClientError } from '../../../shared/api/apiClient'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { signIn, clearSession, updateAccount } from '../../../shared/api/sessionStore'
 import { useAuth } from '../components/useAuth'
 import { request, accountApi } from '../api/accountApi'
-import { ActionForm, field, getText, Input, panel, Screen } from '../components/accountUi'
+import { ActionForm, button, ErrorNotice, field, getText, Input, panel, Screen, secondary, useAction } from '../components/accountUi'
 export function LoginPage() {
   const navigate=useNavigate()
-  return <Screen title="Đăng nhập"><section className={`${panel} mx-auto max-w-md`}><ActionForm label="Đăng nhập" onSubmit={async d=>{await signIn(getText(d,'email'),getText(d,'password'));navigate('/account',{replace:true})}}><Input label="Email" name="email" type="email" maxLength={254}/><Input label="Mật khẩu" name="password" type="password" maxLength={128}/></ActionForm><div className="flex flex-wrap gap-3 text-sm text-blue-700"><Link to="/forgot-password">Quên mật khẩu</Link><Link to="/verify-email">Xác minh email</Link><Link to="/register">Đăng ký</Link></div></section></Screen>
+  return <Screen title="Đăng nhập"><section className={`${panel} mx-auto max-w-md`}><ActionForm label="Đăng nhập" onSubmit={async d=>{await signIn(getText(d,'email'),getText(d,'password'));navigate('/account',{replace:true})}}><Input label="Email" name="email" type="email" autoComplete="username" maxLength={254}/><Input label="Mật khẩu" name="password" type="password" autoComplete="current-password" maxLength={128}/></ActionForm><div className="flex flex-wrap gap-3 text-sm text-blue-700"><Link to="/forgot-password">Quên mật khẩu</Link><Link to="/verify-email">Xác minh email</Link><Link to="/register">Đăng ký</Link></div></section></Screen>
 }
 export function RegisterPage() {
-  return <Screen title="Tạo tài khoản"><section className={`${panel} mx-auto max-w-md`}><p>Tài khoản mới là Guest và có thể đăng nhập ngay. Xác minh email và hồ sơ để được thuê xe.</p><ActionForm label="Đăng ký" success="Đã tạo tài khoản. Kiểm tra email để lấy mã xác minh hoặc đăng nhập ngay." onSubmit={d=>request('/auth/register','POST',{email:getText(d,'email'),password:getText(d,'password'),displayName:getText(d,'displayName'),phone:getText(d,'phone')||null})}><Input label="Họ tên hiển thị" name="displayName" maxLength={100}/><Input label="Email" name="email" type="email" maxLength={254}/><Input label="Điện thoại" name="phone" required={false} maxLength={32}/><Input label="Mật khẩu (8–128 ký tự, có chữ và số)" name="password" type="password" maxLength={128}/></ActionForm><Link className="text-blue-700 underline" to="/verify-email">Xác minh email</Link></section></Screen>
+  const navigate = useNavigate()
+  return <Screen title="Tạo tài khoản"><section className={`${panel} mx-auto max-w-md`}>
+    <p>Tạo tài khoản ngay. Bạn có thể xác minh email sau.</p>
+    <ActionForm label="Đăng ký" onSubmit={async d=>{
+      const email = getText(d,'email').trim().toLowerCase()
+      const password = getText(d,'password')
+      let deliveryFailed = false
+      try {
+        await request('/auth/register','POST',{email,password,displayName:getText(d,'displayName'),phone:getText(d,'phone')||null})
+      } catch(error) {
+        if (!(error instanceof ApiClientError) || !error.errors.some(e=>e.code==='ACCOUNT_CREATED_EMAIL_DELIVERY_FAILED')) throw error
+        deliveryFailed = true
+      }
+      // Account is already created; a login failure must not prompt registration again.
+      let loginFailed = false
+      try { await signIn(email,password) } catch { loginFailed = true }
+      navigate('/verify-email',{replace:true,state:{email,deliveryFailed,loginFailed}})
+    }}>
+      <Input label="Họ tên hiển thị" name="displayName" maxLength={100}/>
+      <Input label="Email" name="email" type="email" autoComplete="email" maxLength={254}/>
+      <Input label="Điện thoại" name="phone" required={false} maxLength={32}/>
+      <Input label="Mật khẩu (8–128 ký tự, có chữ và số)" name="password" type="password" autoComplete="new-password" maxLength={128}/>
+    </ActionForm><Link className="text-blue-700 underline" to="/login">Đã có tài khoản?</Link>
+  </section></Screen>
 }
 export function VerifyEmailPage(){
-  const {session}=useAuth(); const initial=session?.account.email??''
-  return <Screen title="Xác minh email"><section className={`${panel} mx-auto max-w-md`}><p>Nhập mã OTP 6 chữ số. Mã có hiệu lực 5 phút, tối đa 5 lần thử.</p><ActionForm label="Xác minh" success="Email đã xác minh. Bạn có thể tiếp tục hoàn thiện hồ sơ." onSubmit={async d=>{await request('/auth/verify-email','POST',{email:getText(d,'email'),code:getText(d,'code').trim()});if(session)updateAccount(await accountApi.me())}}><Input name="email" label="Email" type="email" initial={initial} maxLength={254}/><label className="block text-sm font-medium">Mã OTP<input className={field} name="code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} required/></label></ActionForm><hr/><ActionForm label="Gửi lại mã" success="Nếu tài khoản phù hợp, kiểm tra hộp thư và thư rác. Chỉ yêu cầu lại sau 60 giây." onSubmit={d=>request('/auth/resend-verification','POST',{email:getText(d,'email')})}><Input label="Email" name="email" type="email" initial={initial} maxLength={254}/></ActionForm><Link className="underline" to={session?'/account':'/login'}>{session?'Về hồ sơ':'Đăng nhập'}</Link></section></Screen>
+  const {session}=useAuth()
+  const navigate=useNavigate()
+  const location=useLocation()
+  const context=location.state as {email?:string;deliveryFailed?:boolean;loginFailed?:boolean}|null
+  const knownEmail=context?.email || session?.account.email || ''
+  const [email,setEmail]=useState(knownEmail)
+  const resend=useAction()
+  const [nextResend,setNextResend]=useState(0)
+  const matchingSession=!!session && session.account.email.toLowerCase()===email.trim().toLowerCase()
+  return <Screen title="Xác minh email"><section className={`${panel} mx-auto max-w-md`}>
+    <p>Nhập mã OTP gồm 6 chữ số. Mã có hiệu lực 5 phút.</p>
+    {knownEmail ? <p className="break-all text-sm text-slate-600">Email: <strong>{email}</strong></p> : <label className="block text-sm font-medium">Email<input className={field} type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" maxLength={254}/></label>}
+    {context?.deliveryFailed && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Tài khoản đã tạo nhưng chưa gửi được mã. Hãy thử gửi lại hoặc xác minh sau.</p>}
+    {context?.loginFailed && <p className="text-sm text-slate-600">Tài khoản đã tạo. Bạn có thể đăng nhập lại sau khi xác minh.</p>}
+    <ActionForm label="Xác minh" onSubmit={async d=>{
+      await request('/auth/verify-email','POST',{email:email.trim(),code:getText(d,'code').trim()})
+      if(matchingSession) { updateAccount(await accountApi.me());navigate('/account',{replace:true}) }
+      else navigate('/login',{replace:true})
+    }}>
+      <label className="block text-sm font-medium">Mã xác nhận<input className={`${field} text-center text-xl tracking-widest`} name="code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} required/></label>
+    </ActionForm>
+    <ErrorNotice text={resend.error}/>{resend.message&&<p role="status" className="text-sm text-green-800">{resend.message}</p>}
+    <button type="button" className={`${secondary} w-full`} disabled={resend.busy||!email.trim()} onClick={()=>void resend.run(async()=>{
+      if(Date.now()<nextResend)throw new Error('Vui lòng đợi 60 giây trước khi gửi lại.')
+      await request('/auth/resend-verification','POST',{email:email.trim()})
+      setNextResend(Date.now()+60000)
+    },'Nếu tài khoản phù hợp, mã mới sẽ được gửi. Kiểm tra hộp thư và thư rác.')}>Gửi lại mã</button>
+    <button type="button" className={`${button} w-full`} onClick={()=>navigate(matchingSession?'/account':'/login',{replace:true})}>Xác minh sau</button>
+  </section></Screen>
 }
 export function ForgotPasswordPage(){return <Screen title="Khôi phục mật khẩu"><section className={`${panel} mx-auto max-w-md`}><ActionForm label="Gửi hướng dẫn" success="Nếu tài khoản đã xác minh email, kiểm tra hộp thư và thư rác để lấy mã khôi phục." onSubmit={d=>request('/auth/forgot-password','POST',{email:getText(d,'email')})}><Input name="email" label="Email" type="email"/></ActionForm><Link className="underline" to="/reset-password">Đã có mã khôi phục</Link></section></Screen>}
-export function ResetPasswordPage(){const navigate=useNavigate();return <Screen title="Đặt lại mật khẩu"><section className={`${panel} mx-auto max-w-md`}><ActionForm label="Đặt lại" onSubmit={async d=>{await request('/auth/reset-password','POST',{token:getText(d,'token'),newPassword:getText(d,'password')});clearSession();navigate('/login')}}><p>Mã khôi phục dùng một lần, có hiệu lực 30 phút. Sao chép đầy đủ mã trong email.</p><Input label="Mã khôi phục" name="token" maxLength={64}/><Input label="Mật khẩu mới" type="password" name="password" maxLength={128}/></ActionForm></section></Screen>}
-export function EmailChangeConfirmPage(){const navigate=useNavigate();return <Screen title="Xác minh địa chỉ email mới"><section className={`${panel} mx-auto max-w-md`}><ActionForm label="Xác nhận email" onSubmit={async d=>{await request('/account/email-change/confirm','POST',{token:getText(d,'token')});clearSession();navigate('/login')}}><Input label="Mã xác minh email mới" name="token" maxLength={64}/></ActionForm></section></Screen>}
+export function ResetPasswordPage(){const navigate=useNavigate();return <Screen title="Đặt lại mật khẩu"><section className={`${panel} mx-auto max-w-md`}><ActionForm label="Đặt lại" onSubmit={async d=>{await request('/auth/reset-password','POST',{token:getText(d,'token'),newPassword:getText(d,'password')});clearSession();navigate('/login')}}><p>Mã khôi phục dùng một lần, có hiệu lực 30 phút. Sao chép đầy đủ mã trong email.</p><Input label="Mã khôi phục" name="token" maxLength={64}/><Input label="Mật khẩu mới" type="password" name="password" autoComplete="new-password" maxLength={128}/></ActionForm></section></Screen>}
+export function EmailChangeConfirmPage(){
+  const navigate=useNavigate()
+  const {session}=useAuth()
+  const location=useLocation()
+  const context=location.state as {email?:string}|null
+  if(!session)return <Screen title="Xác minh địa chỉ email mới"><section className={panel}><p>Đăng nhập bằng email hiện tại để xác nhận thay đổi.</p><Link to="/login" className="text-blue-700 underline">Đăng nhập</Link></section></Screen>
+  return <Screen title="Xác minh địa chỉ email mới"><section className={`${panel} mx-auto max-w-md`}>
+    {context?.email&&<p className="break-all">Email mới: <strong>{context.email}</strong></p>}
+    <p className="text-sm text-slate-600">Email hiện tại chỉ thay đổi sau khi xác minh thành công. Mã có hiệu lực 5 phút.</p>
+    <ActionForm label="Xác nhận email" onSubmit={async d=>{await request('/account/email-change/confirm','POST',{code:getText(d,'code').trim()});clearSession();navigate('/login',{replace:true})}}>
+      <label className="block text-sm font-medium">Mã xác nhận<input className={field} name="code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} required/></label>
+    </ActionForm><Link to="/account" className="text-blue-700 underline">Về tài khoản để gửi lại mã</Link>
+  </section></Screen>
+}

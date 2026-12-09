@@ -16,6 +16,7 @@ export const accountApi = {
   adminAccounts: (q: string, page: number, status: string, role: string, verificationStatus: string) => request<PagedDto<AccountSummaryDto>>(`/admin/accounts?${new URLSearchParams({ q, page: String(page), status, role, verificationStatus })}`),
   adminDocuments: (page: number) => request<PagedDto<AdminIdentity>>(`/admin/identity-documents?documentStatus=PENDING&page=${page}`),
   adminApplications: (page: number) => request<PagedDto<OwnerApplication>>(`/admin/owner-applications?status=PENDING&page=${page}`),
+  unreadNotificationCount: async () => (await request<PagedDto<NotificationItem>>('/notifications?unreadOnly=true&page=1&pageSize=1')).totalItems,
   notifications: (page: number) => request<PagedDto<NotificationItem>>(`/notifications?page=${page}`),
 }
 export async function downloadDocument(id: string) {
@@ -28,4 +29,9 @@ export async function downloadDocument(id: string) {
   const link = document.createElement('a')
   link.href = url; link.download = `identity-document.${blob.type === 'application/pdf' ? 'pdf' : blob.type === 'image/png' ? 'png' : 'jpg'}`
   document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export async function markNotificationsRead(notificationId?: string) {
+  await request(notificationId ? `/notifications/${notificationId}/read` : '/notifications/read-all', 'POST')
+  window.dispatchEvent(new Event('mrcar:notifications-changed'))
 }

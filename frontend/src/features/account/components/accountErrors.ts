@@ -1,6 +1,7 @@
 import { ApiClientError } from '../../../shared/api/apiClient'
 
 const messages: Record<string, string> = {
+  EMAIL_RESEND_COOLDOWN: 'Chưa thể gửi lại mã. Đợi ít nhất 60 giây, tối đa 5 yêu cầu trong 15 phút.',
   EMAIL_NOT_VERIFIED: 'Hãy xác minh email trước khi thực hiện thao tác này.',
   EMAIL_DELIVERY_UNAVAILABLE: 'Dịch vụ email chưa sẵn sàng. Thử lại sau hoặc kiểm tra cấu hình SMTP.',
   ACCOUNT_CREATED_EMAIL_DELIVERY_FAILED: 'Tài khoản đã được tạo nhưng chưa gửi được mã. Đăng nhập hoặc dùng Gửi lại mã sau 60 giây; không cần đăng ký lại.',
