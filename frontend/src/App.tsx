@@ -1,4 +1,3 @@
-
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
 import { PublicLayout } from './app/PublicLayout'
@@ -7,6 +6,7 @@ import { accountRoutes } from './features/account/AccountRoutes'
 import { AuthBootstrap } from './features/account/components/AuthBootstrap'
 
 import { bookingRoutes } from './features/booking/BookingRoutes'
+import { paymentRoutes } from './features/payment/PaymentRoutes'
 
 import { promotionDefinitionRoutes } from './features/promotion/definition/PromotionDefinitionRoutes'
 
@@ -26,6 +26,7 @@ function App() {
             {accountRoutes}
             {vehicleRoutes}
             {bookingRoutes}
+            {paymentRoutes}
             {promotionDefinitionRoutes}
 
             <Route
