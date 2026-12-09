@@ -1,6 +1,7 @@
 using CarRental.Api.Modules.Payment.Domain;
 using CarRental.Api.Shared.Contracts;
 using CarRental.Api.Shared.Contracts.Enums;
+using CarRental.Api.Shared.Errors;
 using CarRental.Api.Shared.Persistence;
 using CarRental.Api.Shared.Time;
 using Microsoft.EntityFrameworkCore;
@@ -106,7 +107,7 @@ public sealed class PaymentQuoteService(
         {
             fresh = await ComputeAsync(quote.RenterId, quote.VehicleId, start, end, quote.PromotionCode, cancellationToken);
         }
-        catch (PaymentException ex)
+        catch (BusinessException ex) when (ex.Status is >= 400 and < 500)
         {
             return Invalid(ex.Code);
         }
