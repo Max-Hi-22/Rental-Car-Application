@@ -1,5 +1,6 @@
 using CarRental.Api.Modules.Booking.Domain;
 using CarRental.Api.Shared.Contracts;
+using CarRental.Api.Shared.Errors;
 using CarRental.Api.Shared.Contracts.Enums;
 using CarRental.Api.Shared.Persistence;
 using CarRental.Api.Shared.Time;
@@ -93,7 +94,7 @@ public sealed class BookingScheduledLifecycle(AppDbContext db, IServiceProvider 
                         }
                     }
                     catch (Exception ex) when (!token.IsCancellationRequested &&
-                        (ex is BookingRequestException or HttpRequestException or TimeoutException or OperationCanceledException))
+                        (ex is BusinessException or HttpRequestException or TimeoutException or OperationCanceledException))
                     {
                         await store.OpenSystemCaseAsync(b, ExceptionType.EligibilityFailed,
                             "Automatic start blocked: eligibility could not be verified.", now, token);

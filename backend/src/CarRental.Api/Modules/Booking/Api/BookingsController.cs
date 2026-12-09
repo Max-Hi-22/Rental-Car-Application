@@ -90,8 +90,7 @@ internal static class BookingHttp
             var data = await action();
             return controller.StatusCode(successStatus, new ApiResponse<T>(true, "Thành công.", data, [], controller.HttpContext.TraceIdentifier));
         }
-        catch (BookingRequestException ex) { return Error(ex.Status, ex.Code, ex.Status == 503 ? "Dịch vụ phụ thuộc chưa sẵn sàng." : "Không thể thực hiện yêu cầu đặt xe."); }
         catch (DbUpdateConcurrencyException) { return Error(409, "VERSION_CONFLICT", "Dữ liệu đã thay đổi. Vui lòng thử lại."); }
-        catch (TimeoutException) { return Error(409, "REQUEST_IN_PROGRESS", "Yêu cầu đang được xử lý. Vui lòng thử lại."); }
+        catch (TimeoutException) { return Error(409, ErrorCodes.RequestProcessing, "Yêu cầu đang được xử lý. Vui lòng thử lại."); }
     }
 }

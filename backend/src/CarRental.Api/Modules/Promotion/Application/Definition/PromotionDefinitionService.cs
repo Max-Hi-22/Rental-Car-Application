@@ -1,3 +1,4 @@
+using CarRental.Api.Shared.Errors;
 using System.Security.Cryptography;
 using System.Text.Json;
 using CarRental.Api.Modules.Booking.Application;
@@ -23,7 +24,7 @@ public sealed class PromotionDefinitionService(AppDbContext db, IUnitOfWork uow,
 {
     private IQueryable<PromotionDefinition> ReadQuery => db.Set<PromotionDefinition>().AsNoTracking().Include(x => x.Vehicles).AsSingleQuery();
     private const string CreateOperation = "PROMOTION_CREATE";
-    private T Require<T>() where T : class => services.GetService<T>() ?? throw new BookingRequestException("PROMOTION_DEPENDENCY_UNAVAILABLE", 503);
+    private T Require<T>() where T : class => services.GetService<T>() ?? throw new BusinessException("PROMOTION_DEPENDENCY_UNAVAILABLE", 503);
 
     private static PromotionDefinitionSnapshot Snapshot(PromotionDefinition p) => new(p.Id, p.PromotionVersion, p.Code, p.Name,
         p.Description, p.DiscountAmount, p.FundingSource, p.OwnerId, p.Scope, p.Status, p.StartsAt, p.EndsAt, p.MaxRedemptions,
@@ -52,7 +53,7 @@ public sealed class PromotionDefinitionService(AppDbContext db, IUnitOfWork uow,
     }
 
     private IQueryable<PromotionDefinition> Visible(Guid actor, bool admin) => ReadQuery.Where(p => admin || p.OwnerId == actor);
-    private static BookingRequestException Missing() => new("PROMOTION_NOT_FOUND", 404);
+    private static BusinessException Missing() => new("PROMOTION_NOT_FOUND", 404);
     private async Task<PromotionDefinition> Load(Guid id, Guid actor, bool admin, CancellationToken ct)
     {
         var p = await db.Set<PromotionDefinition>().Include(x => x.Vehicles).SingleOrDefaultAsync(x => x.Id == id, ct);
@@ -80,7 +81,7 @@ public sealed class PromotionDefinitionService(AppDbContext db, IUnitOfWork uow,
         string? funding, Guid? ownerId, int page, int pageSize, CancellationToken ct)
     {
         if (page is < 1 or > 1000000 || pageSize is < 1 or > 50 || q?.Length > 100 || !admin && (funding is not null || ownerId.HasValue))
-            throw new BookingRequestException("INVALID_PROMOTION_FILTER", 400);
+            throw new BusinessException("INVALID_PROMOTION_FILTER", 400);
         var query = Visible(actor, admin);
         if (!string.IsNullOrWhiteSpace(q)) { var text = q.Trim(); query = query.Where(p => p.Code.Contains(text) || p.Name.Contains(text)); }
         try
@@ -96,7 +97,7 @@ public sealed class PromotionDefinitionService(AppDbContext db, IUnitOfWork uow,
             if (!string.IsNullOrEmpty(scope)) { var s = WireEnum<PromotionScope>.Parse(scope); query = query.Where(p => p.Scope == s); }
             if (!string.IsNullOrEmpty(funding)) { var f = WireEnum<FundingSource>.Parse(funding); query = query.Where(p => p.FundingSource == f); }
         }
-        catch (ArgumentException) { throw new BookingRequestException("INVALID_PROMOTION_FILTER", 400); }
+        catch (ArgumentException) { throw new BusinessException("INVALID_PROMOTION_FILTER", 400); }
         if (ownerId.HasValue) query = query.Where(p => p.OwnerId == ownerId);
         var count = await query.CountAsync(ct);
         var rows = await query.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
@@ -108,7 +109,7 @@ public sealed class PromotionDefinitionService(AppDbContext db, IUnitOfWork uow,
     private async Task CheckOwner(Guid actor, bool admin, CancellationToken ct)
     {
         if (!admin && !(await Require<IAccountEligibilityService>().GetOwnerEligibilityAsync(actor, ct)).IsEligible)
-            throw new BookingRequestException("OWNER_NOT_ELIGIBLE", 403);
+            throw new BusinessException("OWNER_NOT_ELIGIBLE", 403);
     }
 
     // Account lock must already be held. Acquire physical vehicle locks in canonical order, then recheck ownership.
@@ -120,7 +121,7 @@ public sealed class PromotionDefinitionService(AppDbContext db, IUnitOfWork uow,
         foreach (var id in ids.OrderBy(x => x.ToString("D"), StringComparer.Ordinal))
         {
             var v = await reader.GetVehicleBookingInfoAsync(id, ct);
-            if (v.VehicleId != id || v.VehicleIdentityId == Guid.Empty) throw new BookingRequestException("PROMOTION_VEHICLE_SCOPE_INVALID", 409);
+            if (v.VehicleId != id || v.VehicleIdentityId == Guid.Empty) throw new BusinessException("PROMOTION_VEHICLE_SCOPE_INVALID", 409);
             candidates.Add(v);
         }
         foreach (var id in candidates.Select(v => v.VehicleIdentityId).Distinct().OrderBy(x => x.ToString("D"), StringComparer.Ordinal))
@@ -130,7 +131,7 @@ public sealed class PromotionDefinitionService(AppDbContext db, IUnitOfWork uow,
             var old = candidates[i]; var current = await reader.GetVehicleBookingInfoAsync(old.VehicleId, ct);
             if (!ids.Contains(old.VehicleId) || old.VehicleIdentityId == Guid.Empty || current.VehicleId != old.VehicleId || current.VehicleIdentityId != old.VehicleIdentityId ||
                 current.OwnerId != old.OwnerId || !admin && current.OwnerId != actor)
-                throw new BookingRequestException("PROMOTION_VEHICLE_SCOPE_INVALID", 409);
+                throw new BusinessException("PROMOTION_VEHICLE_SCOPE_INVALID", 409);
         }
     }
 
@@ -158,7 +159,7 @@ public sealed class PromotionDefinitionService(AppDbContext db, IUnitOfWork uow,
     public async Task<PromotionDefinitionDto> Create(Guid actor, bool admin, PromotionUpsertRequest r, string? rawKey, CancellationToken ct)
     {
         PromotionDefinitionPolicy.Validate(r, admin);
-        var code = RedemptionPolicy.Normalize(r.Code) ?? throw new BookingRequestException("INVALID_PROMOTION_CODE", 400);
+        var code = RedemptionPolicy.Normalize(r.Code) ?? throw new BusinessException("INVALID_PROMOTION_CODE", 400);
         var key = BookingRequestPolicy.NormalizeKey(rawKey);
         var hash = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { admin, request = r with { Code = code, VehicleIds = r.VehicleIds.Order().ToArray() } }));
         Guid id;
@@ -170,12 +171,12 @@ public sealed class PromotionDefinitionService(AppDbContext db, IUnitOfWork uow,
                 var replay = await db.IdempotencyKeys.AsNoTracking().SingleOrDefaultAsync(x => x.AccountId == actor && x.Operation == CreateOperation && x.Key == key, token);
                 if (replay is not null)
                 {
-                    if (!CryptographicOperations.FixedTimeEquals(replay.RequestHash, hash)) throw new BookingRequestException("IDEMPOTENCY_KEY_REUSED", 409);
-                    return replay.ResourceId ?? throw new BookingRequestException("REQUEST_IN_PROGRESS", 409);
+                    if (!CryptographicOperations.FixedTimeEquals(replay.RequestHash, hash)) throw new BusinessException("IDEMPOTENCY_KEY_REUSED", 409);
+                    return replay.ResourceId ?? throw new BusinessException("REQUEST_IN_PROGRESS", 409);
                 }
                 await CheckOwner(actor, admin, token);
                 await CheckVehicles(actor, admin, r.VehicleIds, token);
-                if (await db.Set<PromotionDefinition>().AnyAsync(x => x.NormalizedCode == code, token)) throw new BookingRequestException("PROMOTION_CODE_EXISTS", 409);
+                if (await db.Set<PromotionDefinition>().AnyAsync(x => x.NormalizedCode == code, token)) throw new BusinessException("PROMOTION_CODE_EXISTS", 409);
                 var now = clock.UtcNow;
                 var p = new PromotionDefinition { CreatorId = actor, OwnerId = admin ? null : actor, Code = code, NormalizedCode = code,
                     FundingSource = admin ? FundingSource.Admin : FundingSource.Owner, CreatedAt = now };
@@ -186,7 +187,7 @@ public sealed class PromotionDefinitionService(AppDbContext db, IUnitOfWork uow,
             }, ct);
         }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
-        { throw new BookingRequestException("PROMOTION_CODE_EXISTS", 409); }
+        { throw new BusinessException("PROMOTION_CODE_EXISTS", 409); }
         return await Detail(id, actor, admin, ct);
     }
 
@@ -200,14 +201,14 @@ public sealed class PromotionDefinitionService(AppDbContext db, IUnitOfWork uow,
             await CheckVehicles(actor, admin, r.VehicleIds, token);
             await locks.AcquireAsync($"promotion:{id:D}", token);
             var p = await Load(id, actor, admin, token);
-            if (!PromotionDefinitionPolicy.CanEdit(admin, actor, p.FundingSource, p.OwnerId)) throw new BookingRequestException("PROMOTION_EDIT_FORBIDDEN", 403);
-            if (p.Status is not (PromotionStatus.Draft or PromotionStatus.Active or PromotionStatus.Inactive)) throw new BookingRequestException("PROMOTION_EDIT_FORBIDDEN", 409);
-            if (r.Version != Convert.ToBase64String(p.Version)) throw new BookingRequestException("VERSION_CONFLICT", 409);
-            if (r.Code is not null && RedemptionPolicy.Normalize(r.Code) != p.NormalizedCode) throw new BookingRequestException("PROMOTION_CODE_IMMUTABLE", 409);
+            if (!PromotionDefinitionPolicy.CanEdit(admin, actor, p.FundingSource, p.OwnerId)) throw new BusinessException("PROMOTION_EDIT_FORBIDDEN", 403);
+            if (p.Status is not (PromotionStatus.Draft or PromotionStatus.Active or PromotionStatus.Inactive)) throw new BusinessException("PROMOTION_EDIT_FORBIDDEN", 409);
+            if (r.Version != Convert.ToBase64String(p.Version)) throw new BusinessException("VERSION_CONFLICT", 409);
+            if (r.Code is not null && RedemptionPolicy.Normalize(r.Code) != p.NormalizedCode) throw new BusinessException("PROMOTION_CODE_IMMUTABLE", 409);
             var used = db.Set<PromotionRedemption>().Where(x => x.PromotionId == id && x.RedemptionStatus != RedemptionStatus.Released);
             var counts = await used.GroupBy(x => x.RenterId).Select(g => g.Count()).ToListAsync(token);
             if (!PromotionDefinitionPolicy.QuotaAllows(r.MaxRedemptions, r.PerAccountLimit, counts.Sum(), counts.DefaultIfEmpty(0).Max()))
-                throw new BookingRequestException("PROMOTION_QUOTA_BELOW_USAGE", 409);
+                throw new BusinessException("PROMOTION_QUOTA_BELOW_USAGE", 409);
             var before = Snapshot(p); Configure(p, r, clock.UtcNow); p.PromotionVersion = checked(p.PromotionVersion + 1);
             Audit(actor, p, "UPDATE_PROMOTION", before: before); return true;
         }, ct);
@@ -218,7 +219,7 @@ public sealed class PromotionDefinitionService(AppDbContext db, IUnitOfWork uow,
     {
         bool moderation = action is PromotionAction.Suspend or PromotionAction.Reinstate;
         if (moderation && (!admin || string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 1000))
-            throw new BookingRequestException("INVALID_PROMOTION_MODERATION", admin ? 400 : 403);
+            throw new BusinessException("INVALID_PROMOTION_MODERATION", admin ? 400 : 403);
         await uow.ExecuteAsync(async token =>
         {
             await locks.AcquireAsync($"account:{actor:D}", token);
@@ -226,12 +227,12 @@ public sealed class PromotionDefinitionService(AppDbContext db, IUnitOfWork uow,
             // Get scope before acquiring physical vehicle locks. Recheck version after promotion lock.
             var candidate = await Visible(actor, admin).SingleOrDefaultAsync(x => x.Id == id, token) ?? throw Missing();
             if (!moderation && !PromotionDefinitionPolicy.CanEdit(admin, actor, candidate.FundingSource, candidate.OwnerId))
-                throw new BookingRequestException("PROMOTION_EDIT_FORBIDDEN", 403);
+                throw new BusinessException("PROMOTION_EDIT_FORBIDDEN", 403);
             if (action is PromotionAction.Activate or PromotionAction.Reinstate)
                 await CheckVehicles(candidate.OwnerId ?? actor, candidate.OwnerId is null, candidate.Vehicles.Select(v => v.VehicleId).ToArray(), token);
             await locks.AcquireAsync($"promotion:{id:D}", token);
             var p = await Load(id, actor, admin, token);
-            if (!candidate.Version.SequenceEqual(p.Version)) throw new BookingRequestException("VERSION_CONFLICT", 409);
+            if (!candidate.Version.SequenceEqual(p.Version)) throw new BusinessException("VERSION_CONFLICT", 409);
             var next = PromotionDefinitionPolicy.Next(p.Status, p.PriorStatus, action, p.EndsAt, clock.UtcNow);
             if (next == p.Status) return true;
             var before = Snapshot(p);

@@ -1,3 +1,4 @@
+using CarRental.Api.Shared.Errors;
 using CarRental.Api.Modules.Booking.Application;
 using CarRental.Api.Modules.Booking.Domain;
 using CarRental.Api.Modules.Promotion.Domain;
@@ -56,7 +57,7 @@ public static class RedemptionPolicy
 public sealed class PromotionRedemptionService(AppDbContext db, IServiceProvider services, ISharedLock locks, IClock clock)
  : IPromotionRedemptionService, IPromotionValidationService
 {
- private IPromotionDefinitionReader Definitions => services.GetService<IPromotionDefinitionReader>() ?? throw new BookingRequestException("PROMOTION_DEFINITION_UNAVAILABLE",503);
+ private IPromotionDefinitionReader Definitions => services.GetService<IPromotionDefinitionReader>() ?? throw new BusinessException("PROMOTION_DEFINITION_UNAVAILABLE",503);
  private async Task<string?> QuotaReasonAsync(PromotionDefinitionSnapshot p, Guid? account, CancellationToken ct)
  {
   var q = db.Set<PromotionRedemption>().Where(x => x.PromotionId == p.PromotionId && x.RedemptionStatus != RedemptionStatus.Released);
@@ -82,7 +83,7 @@ public sealed class PromotionRedemptionService(AppDbContext db, IServiceProvider
  public async Task<IReadOnlyList<PromotionSummaryDto>> GetEligiblePromotionsAsync(Guid vehicleId,Guid? accountId,DateTimeOffset startAt,DateTimeOffset endAt,CancellationToken ct)
  {
   BookingRequestPolicy.ValidatePeriod(vehicleId,startAt,endAt,clock.UtcNow);
-  var vehicle=await (services.GetService<IVehicleBookingReader>() ?? throw new BookingRequestException("VEHICLE_SERVICE_UNAVAILABLE",503)).GetVehicleBookingInfoAsync(vehicleId,ct);
+  var vehicle=await (services.GetService<IVehicleBookingReader>() ?? throw new BusinessException("VEHICLE_SERVICE_UNAVAILABLE",503)).GetVehicleBookingInfoAsync(vehicleId,ct);
   if (vehicle.VehicleId != vehicleId || vehicle.ApprovalStatus != ApprovalStatus.Approved ||
       vehicle.ListingStatus != ListingStatus.Active || accountId == vehicle.OwnerId) return [];
   var result=new List<PromotionSummaryDto>();
@@ -93,9 +94,9 @@ public sealed class PromotionRedemptionService(AppDbContext db, IServiceProvider
  }
  public async Task<PagedDto<PromotionRedemptionDto>> ListRedemptionsAsync(Guid promotionId,Guid actor,bool admin,int page,int pageSize,CancellationToken ct)
  {
-  if(page<1||page>1000000||pageSize<1||pageSize>50)throw new BookingRequestException("INVALID_PAGE",400);
+  if(page<1||page>1000000||pageSize<1||pageSize>50)throw new BusinessException("INVALID_PAGE",400);
   var p=await Definitions.FindByIdAsync(promotionId,ct);
-  if(p is null||!admin&&(p.FundingSource!=FundingSource.Owner||p.OwnerId!=actor))throw new BookingRequestException("PROMOTION_NOT_FOUND",404);
+  if(p is null||!admin&&(p.FundingSource!=FundingSource.Owner||p.OwnerId!=actor))throw new BusinessException("PROMOTION_NOT_FOUND",404);
   var q=db.Set<PromotionRedemption>().AsNoTracking().Where(x=>x.PromotionId==promotionId);var n=await q.CountAsync(ct);
   var rows=await q.OrderByDescending(x=>x.ReservedAt).ThenBy(x=>x.Id).Skip((page-1)*pageSize).Take(pageSize).ToListAsync(ct);
   return new(rows.Select(Dto).ToList(),page,pageSize,n,(int)Math.Ceiling(n/(double)pageSize));
@@ -107,33 +108,33 @@ public sealed class PromotionRedemptionService(AppDbContext db, IServiceProvider
  {
   TransactionRequired(); await locks.AcquireAsync($"promotion:{c.PromotionId:D}",ct);
   var existing=await db.Set<PromotionRedemption>().SingleOrDefaultAsync(x=>x.BookingId==c.BookingId,ct);
-  if(existing is not null){if(existing.PromotionId==c.PromotionId && existing.RenterId==c.AccountId && existing.VehicleId==c.VehicleId && existing.PromotionVersion==c.PromotionVersion && existing.CodeSnapshot==c.Code && existing.DiscountAmount==c.DiscountAmount && existing.RedemptionStatus==RedemptionStatus.Reserved) return Dto(existing); throw new BookingRequestException("PROMOTION_REDEMPTION_CONFLICT",409);}
+  if(existing is not null){if(existing.PromotionId==c.PromotionId && existing.RenterId==c.AccountId && existing.VehicleId==c.VehicleId && existing.PromotionVersion==c.PromotionVersion && existing.CodeSnapshot==c.Code && existing.DiscountAmount==c.DiscountAmount && existing.RedemptionStatus==RedemptionStatus.Reserved) return Dto(existing); throw new BusinessException("PROMOTION_REDEMPTION_CONFLICT",409);}
   var p=await Definitions.FindByIdAsync(c.PromotionId,ct);
   var benefit=await Benefit(p,new(c.AccountId,c.VehicleId,c.OwnerId,c.ScheduledStartAt,c.ScheduledEndAt,c.PricingMode,c.BillableUnits,c.BaseRentalFee,c.Code),ct);
-  if(p is null || !benefit.IsEligible || p.PromotionVersion!=c.PromotionVersion || p.Code!=c.Code || p.DiscountAmount!=c.DiscountAmount) throw new BookingRequestException("PROMOTION_QUOTE_CHANGED",409);
+  if(p is null || !benefit.IsEligible || p.PromotionVersion!=c.PromotionVersion || p.Code!=c.Code || p.DiscountAmount!=c.DiscountAmount) throw new BusinessException("PROMOTION_QUOTE_CHANGED",409);
   var booking = await db.Set<RentalBooking>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == c.BookingId, ct);
   if (booking is null || !RedemptionPolicy.MatchesBooking(booking, c, p))
-   throw new BookingRequestException("PROMOTION_QUOTE_CHANGED", 409);
+   throw new BusinessException("PROMOTION_QUOTE_CHANGED", 409);
   var r=new PromotionRedemption{PromotionId=p.PromotionId,BookingId=c.BookingId,RenterId=c.AccountId,VehicleId=c.VehicleId,PromotionVersion=p.PromotionVersion,CodeSnapshot=p.Code,DiscountAmount=p.DiscountAmount,FundingSource=p.FundingSource,FundingOwnerId=p.OwnerId,RedemptionStatus=RedemptionStatus.Reserved,ReservedAt=clock.UtcNow};
   db.Set<PromotionRedemption>().Add(r); History(r,null,"BOOKING_RESERVED"); return Dto(r);
  }
  private async Task<PromotionRedemption> Load(Guid bookingId,CancellationToken ct)
  {
   TransactionRequired();
-  var p=await db.Set<PromotionRedemption>().AsNoTracking().SingleOrDefaultAsync(x=>x.BookingId==bookingId,ct) ?? throw new BookingRequestException("PROMOTION_REDEMPTION_NOT_FOUND",409);
+  var p=await db.Set<PromotionRedemption>().AsNoTracking().SingleOrDefaultAsync(x=>x.BookingId==bookingId,ct) ?? throw new BusinessException("PROMOTION_REDEMPTION_NOT_FOUND",409);
   await locks.AcquireAsync($"promotion:{p.PromotionId:D}",ct);
   return await db.Set<PromotionRedemption>().SingleAsync(x=>x.BookingId==bookingId,ct);
  }
  public async Task ConsumeAsync(Guid bookingId,CancellationToken ct)
  {
   var r=await Load(bookingId,ct); if(r.RedemptionStatus==RedemptionStatus.Consumed)return;
-  if(r.RedemptionStatus!=RedemptionStatus.Reserved)throw new BookingRequestException("PROMOTION_REDEMPTION_CONFLICT",409);
+  if(r.RedemptionStatus!=RedemptionStatus.Reserved)throw new BusinessException("PROMOTION_REDEMPTION_CONFLICT",409);
   r.RedemptionStatus=RedemptionStatus.Consumed;r.ConsumedAt=clock.UtcNow;History(r,RedemptionStatus.Reserved,"BOOKING_CONFIRMED");
  }
  public async Task ReleaseAsync(Guid bookingId,PromotionReleaseReason reason,CancellationToken ct)
  {
   var r=await Load(bookingId,ct); if(r.RedemptionStatus==RedemptionStatus.Released)return;
-  if(!RedemptionPolicy.CanRelease(r.RedemptionStatus,reason))throw new BookingRequestException("PROMOTION_RELEASE_NOT_ALLOWED",409);
+  if(!RedemptionPolicy.CanRelease(r.RedemptionStatus,reason))throw new BusinessException("PROMOTION_RELEASE_NOT_ALLOWED",409);
   var old=r.RedemptionStatus;r.RedemptionStatus=RedemptionStatus.Released;r.ReleasedAt=clock.UtcNow;r.ReleaseReason=reason;History(r,old,WireEnum<PromotionReleaseReason>.Format(reason));
  }
 }

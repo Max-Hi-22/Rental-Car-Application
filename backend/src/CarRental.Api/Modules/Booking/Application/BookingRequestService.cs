@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using CarRental.Api.Modules.Booking.Domain;
 using CarRental.Api.Shared.Contracts;
+using CarRental.Api.Shared.Errors;
 using CarRental.Api.Shared.Contracts.Enums;
 using CarRental.Api.Shared.Persistence;
 using CarRental.Api.Shared.Time;
@@ -15,6 +16,15 @@ public sealed class BookingRequestService(AppDbContext db, IServiceProvider serv
     IUnitOfWork unitOfWork, ISharedLock locks, IVehicleScheduleLock scheduleLock, IBookingOccupancyReader occupancy)
 {
     private const string Operation = "booking.submit";
+    // Do not expose quote ownership or internal resource identifiers.
+    private static string QuoteRejectionCode(string? code) => code switch
+    {
+        "QUOTE_EXPIRED" => ErrorCodes.QuoteExpired,
+        "PROMOTION_NOT_FOUND" or "PROMOTION_EXPIRED" or "PROMOTION_NOT_ELIGIBLE" or
+        "PROMOTION_QUOTA_EXHAUSTED" or "PROMOTION_ACCOUNT_LIMIT" or "PROMOTION_CHANGED" or
+        "PROMOTION_INVALID_DISCOUNT" or "VEHICLE_UNAVAILABLE" => code,
+        _ => ErrorCodes.QuoteChanged
+    };
     private T Require<T>() where T : class => services.GetService<T>()
         ?? throw new BookingRequestException("DEPENDENCY_UNAVAILABLE", 503);
 
@@ -84,9 +94,13 @@ public sealed class BookingRequestService(AppDbContext db, IServiceProvider serv
             // Validation MUST bind quote to renter and current terms. GetQuote alone is not authorization.
             var validation = await payment.ValidateQuoteAsync(request.QuoteId, new(renterId, vehicle.VehicleId,
                 initial.ScheduledStartAt, initial.ScheduledEndAt, initial.PromotionCode), token);
-            if (!validation.IsValid || validation.Quote is not { } quote || quote.QuoteId != request.QuoteId ||
-                !BookingRequestPolicy.SameTerms(initial, quote) || quote.ExpiresAt <= clock.UtcNow)
-                throw new BookingRequestException("QUOTE_CHANGED_OR_EXPIRED", 409);
+            if (!validation.IsValid)
+                throw new BookingRequestException(QuoteRejectionCode(validation.ReasonCode), 409);
+            if (validation.Quote is not { } quote || quote.QuoteId != request.QuoteId ||
+                !BookingRequestPolicy.SameTerms(initial, quote))
+                throw new BookingRequestException(ErrorCodes.QuoteChanged, 409);
+            if (quote.ExpiresAt <= clock.UtcNow)
+                throw new BookingRequestException(ErrorCodes.QuoteExpired, 409);
             if (await db.Set<RentalBooking>().AnyAsync(x => x.QuoteId == request.QuoteId, token))
                 throw new BookingRequestException("QUOTE_ALREADY_USED", 409);
             if (!quote.AllowedCollateralTypes.Contains(request.CollateralType))
