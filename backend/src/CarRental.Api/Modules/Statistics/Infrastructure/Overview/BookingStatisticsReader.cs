@@ -63,6 +63,10 @@ public sealed class BookingStatisticsReader(AppDbContext db)
         StatisticsScopeDto scope,
         CancellationToken cancellationToken)
     {
+        if (!scope.IsAdmin && scope.OwnerId is null)
+            throw new InvalidOperationException(
+                "Vehicle Owner scope is required.");
+
         var vietnamTimeZone =
             TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
 

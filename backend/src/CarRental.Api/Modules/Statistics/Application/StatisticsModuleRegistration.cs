@@ -8,6 +8,7 @@ namespace CarRental.Api.Modules.Statistics.Application
             this IServiceCollection services)
         {
             services.AddScoped<BookingStatisticsReader>();
+            services.AddScoped<BookingStatisticsDashboardReader>();
 
             return services;
         }
