@@ -100,6 +100,27 @@ public sealed class PaymentSessionService(
         }
     }
 
+        public async Task<PaymentSessionDto> GetSessionAsync(
+        Guid sessionId, Guid accountId, bool isAdmin, CancellationToken cancellationToken)
+    {
+        var row = await (
+            from s in db.Set<PaymentSession>().AsNoTracking()
+            join p in db.Set<PaymentRecord>().AsNoTracking() on s.PaymentId equals p.Id
+            where s.Id == sessionId
+            select new { Session = s, p.PaymentKind }).SingleOrDefaultAsync(cancellationToken)
+            ?? throw new PaymentException("RESOURCE_NOT_FOUND", 404);
+
+        var session = row.Session;
+        var eligibility = await bookings.GetPaymentEligibilityAsync(session.BookingId, row.PaymentKind, cancellationToken);
+        if (!isAdmin && accountId != eligibility.RenterId && accountId != eligibility.OwnerId)
+            throw new PaymentException("RESOURCE_NOT_FOUND", 404);
+
+        // The checkout link is only returned when the session is created.
+        return new PaymentSessionDto(
+            session.Id, session.BookingId, row.PaymentKind, session.PaymentMethod,
+            session.SessionStatus, session.ExpectedAmount, session.ExpiresAt,
+            null, session.CashDueAt, session.CashDueAt is not null);
+    }
     private Task<bool> CloseFailedSessionAsync(Guid sessionId, Guid bookingId)
         => unitOfWork.ExecuteAsync(async token =>
         {
