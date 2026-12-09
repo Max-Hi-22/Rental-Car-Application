@@ -14,14 +14,14 @@ public sealed record PricingResult(
 public static class RentalPricingPolicy
 {
     public const int MinDurationMinutes = 120;
-    public const int MaxDurationMinutes = 43_200;   // 30 ngày (PROPOSED)
-    public const int HourlyMaxMinutes = 480;        // <= 8h tính giờ
+    public const int MaxDurationMinutes = 43_200;   // 30 days 
+    public const int HourlyMaxMinutes = 480;        // Up to 8 hours is billed hourly
 
     public static PricingResult Calculate(
         DateTimeOffset scheduledStartAt, DateTimeOffset scheduledEndAt,
         long hourlyRate, long dailyRate)
     {
-        // §9.2: giây/mili-giây phải bằng 0
+        // Seconds and milliseconds must be zero
         if (HasSubMinute(scheduledStartAt) || HasSubMinute(scheduledEndAt))
             return Invalid("INVALID_RENTAL_PERIOD");
 
@@ -43,11 +43,10 @@ public static class RentalPricingPolicy
             days, dailyRate, checked(days * dailyRate));
     }
 
-    // 40% làm tròn half-up, số nguyên (§10.2)
     public static long CalculateAdvance(long totalRentalFee)
         => checked(totalRentalFee * 40 + 50) / 100;
 
-    // fee = roundHalfUp(eligibleAdvance * rateBps / 10000) (§10.4)
+    // fee = roundHalfUp(eligibleAdvance * rateBps / 10000)
     public static long CalculateCancellationFee(long eligibleAdvance, int feeRateBps)
         => checked(eligibleAdvance * feeRateBps + 5_000) / 10_000;
 
