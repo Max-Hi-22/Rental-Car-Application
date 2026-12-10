@@ -38,6 +38,42 @@ public sealed class VehiclePolicyTests
     [Fact] public void PendingIsNotApproved(){var docs=Documents();docs[0].DocumentStatus=DocumentStatus.Pending;Assert.False(VehiclePolicy.DocumentsValid(true,docs,Until));Assert.True(VehiclePolicy.DocumentsValid(true,docs,Until,false));}
     [Fact] public void SupersededIsNotCurrent(){var docs=Documents();docs[1].IsCurrent=false;Assert.False(VehiclePolicy.DocumentsValid(true,docs,Until));}
     [Fact] public void InsuranceMustHaveExpiry(){var docs=Documents();docs[2].ExpiresOn=null;Assert.False(VehiclePolicy.DocumentsValid(true,docs,Until));}
+    [Fact] public void CompleteSubmissionHasNoIssues()=>Assert.Empty(VehiclePolicy.ReviewIssues(3,1,true,Documents(),Until,false));
+    [Theory]
+    [InlineData(0,0)][InlineData(2,0)][InlineData(11,2)]
+    public void ImageIssues(int count,int primary)
+    {
+        var issues=VehiclePolicy.ReviewIssues(count,primary,true,Documents(),Until,false);
+        Assert.Contains("IMAGE_COUNT",issues);Assert.Contains("PRIMARY_IMAGE",issues);
+    }
+    [Fact] public void MissingInspectionReportedButExemptIsAllowed()
+    {
+        var docs=Documents().Where(d=>d.DocumentType!=VehicleDocumentType.Inspection).ToArray();
+        Assert.Contains("INSPECTION_MISSING",VehiclePolicy.ReviewIssues(3,1,true,docs,Until,false));
+        Assert.Empty(VehiclePolicy.ReviewIssues(3,1,false,docs,Until,false));
+    }
+    [Fact] public void RejectedAndExpiredDocumentsReportedSeparately()
+    {
+        var docs=Documents();docs[0].DocumentStatus=DocumentStatus.Rejected;docs[2].ExpiresOn=new(2026,12,9);
+        var issues=VehiclePolicy.ReviewIssues(3,1,true,docs,Until,false);
+        Assert.Contains("REGISTRATION_STATUS",issues);Assert.Contains("COMPULSORY_INSURANCE_EXPIRY",issues);
+    }
+    [Fact] public void PendingAllowedAtSubmissionButNotApproval()
+    {
+        var docs=Documents();docs[1].DocumentStatus=DocumentStatus.Pending;
+        Assert.Empty(VehiclePolicy.ReviewIssues(3,1,true,docs,Until,false));
+        Assert.Contains("INSPECTION_STATUS",VehiclePolicy.ReviewIssues(3,1,true,docs,Until,true));
+    }
+    [Fact] public void SupersededInspectionCannotSatisfyChecklist()
+    {
+        var docs=Documents();docs[1].IsCurrent=false;
+        Assert.Contains("INSPECTION_MISSING",VehiclePolicy.ReviewIssues(3,1,true,docs,Until,false));
+    }
+    [Fact] public void ExpiredStatusHasExpiryIssue()
+    {
+        var docs=Documents();docs[1].DocumentStatus=DocumentStatus.Expired;
+        Assert.Contains("INSPECTION_EXPIRY",VehiclePolicy.ReviewIssues(3,1,true,docs,Until,false));
+    }
     [Fact] public void ChangedVersionRejected()=>Assert.Throws<VehicleException>(()=>VehiclePolicy.RequireVersion([1,2],Convert.ToBase64String([3,4])));
     [Fact] public void MatchingVersionAccepted()=>VehiclePolicy.RequireVersion([1,2],Convert.ToBase64String([1,2]));
     [Theory]

@@ -1,3 +1,4 @@
+import { SearchDateTime } from '../../vehicle/components/VehicleSearchControls'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../../../shared/components/EmptyState'
@@ -118,15 +119,9 @@ export function MyTransactionsPage() {
           </select>
         </label>
 
-        <label className="block text-sm">
-          Từ ngày (UTC+7)
-          <input className={field} type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </label>
+        <SearchDateTime label="Từ ngày" mode="any" value={from} onChange={setFrom}/>
 
-        <label className="block text-sm">
-          Đến ngày (UTC+7)
-          <input className={field} type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
-        </label>
+        <SearchDateTime label="Đến ngày" mode="any" value={to} onChange={setTo}/>
 
         <div className="sm:col-span-2 lg:col-span-4">
           <button type="submit" className={secondary}>
@@ -150,7 +145,7 @@ export function MyTransactionsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="font-bold">
-                        {paymentKindText[tx.paymentKind]} · {paymentMethodText[tx.paymentMethod]}
+                        {paymentKindText[tx.paymentKind]} · {tx.paymentMethod === 'VNPAY' ? (tx.isSimulated ? 'QR nội bộ (kiểm thử)' : 'VNPAY') : paymentMethodText[tx.paymentMethod]}
                       </h2>
                       <p className="break-all text-xs text-slate-500">Chuyến thuê: {tx.bookingId}</p>
                     </div>

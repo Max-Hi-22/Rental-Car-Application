@@ -314,7 +314,7 @@ export function PaymentAdminPage() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <h3 className="font-bold">
-                            {paymentKindText[tx.paymentKind]} · {paymentMethodText[tx.paymentMethod]}
+                            {paymentKindText[tx.paymentKind]} · {tx.paymentMethod === 'VNPAY' ? (tx.isSimulated ? 'QR nội bộ (kiểm thử)' : 'VNPAY') : paymentMethodText[tx.paymentMethod]}
                           </h3>
                           <p className="break-all text-xs text-slate-500">
                             TX: {tx.transactionId} · Booking: {tx.bookingId}

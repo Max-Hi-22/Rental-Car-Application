@@ -1,11 +1,15 @@
 [CmdletBinding()]
-param([string]$Server = '.\SQLEXPRESS', [switch]$UseSmtp)
+param([string]$Server = '.\SQLEXPRESS', [switch]$UseSmtp, [switch]$UseVnPay, [switch]$EnableTripSimulation)
 $ErrorActionPreference = 'Stop'
 if ([string]::IsNullOrWhiteSpace($Server) -or $Server.Contains(';')) { throw 'Invalid SQL Server instance.' }
 $root = Split-Path -Parent $PSScriptRoot
 $env:ConnectionStrings__CarRentalDb = "Server=$Server;Database=CarRental_Demo;Trusted_Connection=True;TrustServerCertificate=True;"
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:DOTNET_ENVIRONMENT = 'Development'
+$env:VnPay__EnableLocalSimulation = if ($UseVnPay) { 'false' } else { 'true' }
+Write-Host ('MRcar online payment: ' + $(if ($UseVnPay) { 'VNPAY Sandbox' } else { 'LOCAL SIMULATION (no real money)' }))
+$env:Demo__EnableTripSimulation = if ($EnableTripSimulation -and -not $UseVnPay) { 'true' } else { 'false' }
+if ($env:Demo__EnableTripSimulation -eq 'true') { Write-Host 'MRcar trip lifecycle simulation: ENABLED (demo database only)' }
 $env:Demo__Seed = 'false'
 $env:Account__SeedDemoAdmin = 'false'
 $localPath = Join-Path (Join-Path $HOME '.car-rental') 'mrcar.local.json'

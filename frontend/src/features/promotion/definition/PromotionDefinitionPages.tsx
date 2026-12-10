@@ -1,3 +1,6 @@
+import { SearchDateTime } from '../../vehicle/components/VehicleSearchControls'
+import { useConfirmDialog } from '../../../shared/components/useConfirmDialog'
+import { shiftMinutes } from '../../vehicle/vehicleSearchCalendar'
 import { useCallback, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -74,17 +77,31 @@ function Detail({ view, row, reload }: { view: PromotionView; row: PromotionDefi
   const [error, setError] = useState('')
   const [reason, setReason] = useState('')
   const inFlight = useRef(false)
+  const { confirm, dialog } = useConfirmDialog()
   async function change(action: PromotionAction) {
     if (inFlight.current) return
     const moderated = action === 'suspend' || action === 'reinstate'
     if (moderated && !reason.trim()) { setError('Nhập lý do kiểm duyệt.'); return }
-    if (!window.confirm(`${actionLabels[action]} ${row.code}?${action === 'activate' ? ` Hạn mức tài trợ tối đa: ${formatMoney(row.maximumFundingExposure)}.` : ''}`)) return
+    const activating = action === 'activate'
+    if (!await confirm(activating ? 'Ưu đãi sẽ được áp dụng trong thời gian hiệu lực và phạm vi đã thiết lập. Vui lòng kiểm tra trước khi kích hoạt.' : `Bạn có chắc muốn ${actionLabels[action].toLocaleLowerCase('vi')} mã ${row.code}?`, {
+      title: activating ? 'Kích hoạt mã ưu đãi' : `${actionLabels[action]} mã ưu đãi`,
+      confirmLabel: activating ? 'Xác nhận kích hoạt' : actionLabels[action],
+      details: activating ? [
+        `Mã: ${row.code} · ${row.name}`,
+        `Giảm: ${formatMoney(row.discountAmount)}`,
+        `Phạm vi: ${scopeLabels[row.scope]}`,
+        `Hiệu lực: ${formatDateTime(row.startsAt)} – ${formatDateTime(row.endsAt)}`,
+        `Tổng lượt: ${row.maxRedemptions} · Mỗi tài khoản: ${row.perAccountLimit}`,
+        `Hạn mức tài trợ tối đa: ${formatMoney(row.maximumFundingExposure)}`,
+      ] : [`Mã: ${row.code}`, ...(moderated ? [`Lý do: ${reason.trim()}`] : [])],
+    })) return
+    if (inFlight.current) return
     inFlight.current = true; setBusy(true); setError('')
     try { await promotionDefinitionApi.change(view, row.promotionId, action, moderated ? reason.trim() : undefined); reload() }
     catch (e) { setError(message(e)) }
     finally { inFlight.current = false; setBusy(false) }
   }
-  return <><section className={panel}>
+  return <>{dialog}<section className={panel}>
     <h1 className="text-2xl font-bold">{row.code} · {row.name}</h1><p>{statusLabels[row.effectiveStatus]} · {scopeLabels[row.scope]}</p>
     <p>{row.description || 'Không có mô tả.'}</p><p>Giảm: {formatMoney(row.discountAmount)}</p><p>Hiệu lực: {formatDateTime(row.startsAt)} – {formatDateTime(row.endsAt)}</p>
     <p>Hạn mức: {row.maxRedemptions} · Mỗi tài khoản: {row.perAccountLimit}</p><p>Đã giữ: {row.reservedCount} · Đã dùng: {row.consumedCount} · Còn: {row.availableCount}</p>
@@ -127,6 +144,7 @@ function Editor({ view, row }: { view: PromotionView; row?: PromotionDefinitionD
     try {
       let request = pending.current?.request
       if (!request) {
+        if (!form.startsAt || !form.endsAt) throw new Error('Vui lòng chọn thời điểm bắt đầu và kết thúc ưu đãi.')
         if (exposure === null || !form.name.trim() || form.perAccountLimit < 1 || form.perAccountLimit > form.maxRedemptions) throw new Error('Kiểm tra giá trị và hạn mức ưu đãi.')
         if (!row && !/^[A-Z0-9-]{4,32}$/.test((form.code ?? '').trim().toUpperCase())) throw new Error('Mã ưu đãi không hợp lệ.')
         request = { ...form, code: row ? null : (form.code ?? '').trim().toUpperCase(), name: form.name.trim(), description: form.description?.trim() || null,
@@ -154,7 +172,8 @@ function Editor({ view, row }: { view: PromotionView; row?: PromotionDefinitionD
       <label className="block">Giảm cố định (VND)<input className={field} type="number" required min={1} step={1} value={form.discountAmount} onChange={e => patch('discountAmount', Number(e.target.value))}/></label>
       <label className="block">Phạm vi<select className={field} value={form.scope} onChange={e => patch('scope', e.target.value as PromotionUpsertRequest['scope'])}>{scopesFor(view).map(s => <option key={s} value={s}>{scopeLabels[s]}</option>)}</select></label>
       {form.scope === 'SELECTED_VEHICLES' && <label className="block">ID xe (mỗi dòng một ID)<textarea className={field} required value={vehicleText} onChange={e => setVehicleText(e.target.value)}/><span className="text-sm text-slate-600">Máy chủ xác minh xe và quyền sở hữu. Danh sách chọn xe sẽ nối từ module Vehicle.</span></label>}
-      <div className="grid gap-3 sm:grid-cols-2"><label>Bắt đầu (giờ VN)<input className={field} type="datetime-local" required value={form.startsAt} onChange={e => patch('startsAt', e.target.value)}/></label><label>Kết thúc (giờ VN)<input className={field} type="datetime-local" required value={form.endsAt} onChange={e => patch('endsAt', e.target.value)}/></label></div>
+      <div className="grid gap-3 sm:grid-cols-2"><SearchDateTime label="Bắt đầu" mode="any" value={form.startsAt} onChange={v => patch('startsAt', v)}/><SearchDateTime label="Kết thúc" mode="any" min={form.startsAt ? shiftMinutes(form.startsAt, 1) : ''} value={form.endsAt} onChange={v => patch('endsAt', v)}/></div>
+      {form.startsAt && form.endsAt && form.endsAt <= form.startsAt && <p role="alert" className="text-sm text-red-700">Thời điểm kết thúc phải sau thời điểm bắt đầu.</p>}
       <div className="grid gap-3 sm:grid-cols-2"><label>Tổng lượt<input className={field} type="number" required min={1} max={100000} value={form.maxRedemptions} onChange={e => patch('maxRedemptions', Number(e.target.value))}/></label><label>Lượt mỗi tài khoản<input className={field} type="number" required min={1} max={form.maxRedemptions} value={form.perAccountLimit} onChange={e => patch('perAccountLimit', Number(e.target.value))}/></label></div>
       <label className="block">Số ngày thuê tối thiểu (để trống nếu không giới hạn)<input className={field} type="number" min={1} value={form.minBillableDays ?? ''} onChange={e => patch('minBillableDays', e.target.value === '' ? null : Number(e.target.value))}/></label>
       <p>Nguồn tài trợ: {view === 'admin' ? 'Nền tảng' : 'Chủ xe'}</p><p>Hạn mức tài trợ tối đa: {exposure === null ? 'Không hợp lệ' : formatMoney(exposure)}</p>

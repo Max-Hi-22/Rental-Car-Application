@@ -1,4 +1,6 @@
 using System.Text.Json;
+using CarRental.Api.Modules.Payment.Infrastructure;
+using Microsoft.Extensions.Options;
 using CarRental.Api.Modules.Payment.Domain;
 using CarRental.Api.Shared.Contracts;
 using CarRental.Api.Shared.Contracts.Enums;
@@ -21,7 +23,8 @@ public sealed class PaymentGatewayResultService(
     IPaymentGateway gateway,
     IServiceProvider services,
     IBookingPaymentReader bookings,
-    ILogger<PaymentGatewayResultService> logger)
+    ILogger<PaymentGatewayResultService> logger,
+    IOptions<VnPayOptions>? options = null)
 {
     public const string Recorded = "RECORDED";
     public const string Duplicate = "DUPLICATE";
@@ -80,6 +83,12 @@ public sealed class PaymentGatewayResultService(
 
         foreach (var session in open)
         {
+            // Simulated sessions never contact VNPAY, even after switching back to real mode.
+            if (LocalPaymentSimulation.IsReference(session.MerchantReference))
+            {
+                if (!await ReconcileLocalSessionAsync(session, cancellationToken)) unresolved = true;
+                continue;
+            }
             GatewayTransactionResult result;
             try
             {
@@ -140,10 +149,31 @@ public sealed class PaymentGatewayResultService(
     }
 
     // Persists a verified gateway result. Does not call Booking.
-    public async Task<GatewayRecordOutcome> RecordAsync(
+    public Task<GatewayRecordOutcome> RecordAsync(
         GatewayTransactionResult result, CancellationToken cancellationToken)
+        => RecordCoreAsync(result, null, cancellationToken);
+
+    public async Task ConfirmLocalAsync(Guid sessionId, Guid renterId, CancellationToken cancellationToken)
     {
-        if (!result.IsVerified)
+        if (options?.Value.EnableLocalSimulation != true)
+            throw new PaymentException("RESOURCE_NOT_FOUND", 404);
+        var session = await db.Set<PaymentSession>().AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Id == sessionId, cancellationToken);
+        if (session is null || !LocalPaymentSimulation.IsReference(session.MerchantReference))
+            throw new PaymentException("RESOURCE_NOT_FOUND", 404);
+        var result = new GatewayTransactionResult(session.MerchantReference, session.MerchantReference,
+            session.ExpectedAmount, "SUCCESS", clock.UtcNow, true);
+        var outcome = await RecordCoreAsync(result, renterId, cancellationToken);
+        if (outcome.Code is not (Recorded or Duplicate))
+            throw new PaymentException("PAYMENT_NOT_ELIGIBLE", 409);
+        await TryDeliverAsync(outcome.OutboxId, cancellationToken);
+        await EvaluateSettlementAsync(outcome, cancellationToken);
+    }
+
+    private async Task<GatewayRecordOutcome> RecordCoreAsync(
+        GatewayTransactionResult result, Guid? localRenterId, CancellationToken cancellationToken)
+    {
+        if (!result.IsVerified || LocalPaymentSimulation.IsReference(result.MerchantReference) != localRenterId.HasValue)
             return new GatewayRecordOutcome(NotVerified, null, null, null);
 
         var known = await db.Set<PaymentSession>().AsNoTracking()
@@ -163,6 +193,22 @@ public sealed class PaymentGatewayResultService(
             if (session.PaymentMethod != PaymentMethod.Vnpay)
                 return new GatewayRecordOutcome(Unsupported, null, null, null);
             var now = clock.UtcNow;
+            if (localRenterId is { } renterId)
+            {
+                var eligibility = await bookings.GetPaymentEligibilityAsync(session.BookingId, payment.PaymentKind, token);
+                if (eligibility.RenterId != renterId)
+                    throw new PaymentException("RESOURCE_NOT_FOUND", 404);
+                var previous = await db.Set<PaymentTransaction>().AsNoTracking().SingleOrDefaultAsync(t =>
+                    t.SessionId == session.Id && t.IsSimulated && t.TransactionStatus == PaymentTransactionStatus.VerifiedSuccess, token);
+                if (previous is not null)
+                    return new GatewayRecordOutcome(Duplicate, previous.Id, previous.GatewayPaidAt,
+                        payment.PaymentKind == PaymentKind.Advance ? previous.Id : null,
+                        payment.PaymentKind == PaymentKind.Remaining ? session.BookingId : null);
+                now = clock.UtcNow;
+                if (!LocalPaymentSimulation.CanConfirm(session, payment, eligibility, now))
+                    throw new PaymentException("PAYMENT_NOT_ELIGIBLE", 409);
+                result = result with { GatewayPaidAt = now };
+            }
             var isOpen = session.SessionStatus is PaymentSessionStatus.Pending or PaymentSessionStatus.Unknown or PaymentSessionStatus.Closed;
 
             if (result.Status != "SUCCESS")
@@ -204,9 +250,9 @@ public sealed class PaymentGatewayResultService(
                 Amount = result.Amount,
                 Currency = "VND",
                 GatewayPaidAt = result.GatewayPaidAt,
-                CallbackReceivedAt = now,
+                CallbackReceivedAt = localRenterId.HasValue ? null : now,
                 VerifiedAt = now,
-                IsSimulated = false,
+                IsSimulated = localRenterId.HasValue,
                 CreatedAt = now
             };
             db.Set<PaymentTransaction>().Add(transaction);
@@ -269,6 +315,29 @@ public sealed class PaymentGatewayResultService(
             logger.LogWarning(ex, "Verified payment event {OutboxId} was not delivered.", outboxId);
         }
     }
+
+    public async Task ExpireLocalAsync(Guid sessionId, CancellationToken cancellationToken)
+    {
+        var session = await db.Set<PaymentSession>().AsNoTracking().SingleOrDefaultAsync(s => s.Id == sessionId, cancellationToken);
+        if (session is null || !LocalPaymentSimulation.IsReference(session.MerchantReference)) return;
+        if (await ReconcileLocalSessionAsync(session, cancellationToken))
+            await RefreshCancellationSettlementAsync(session.BookingId, cancellationToken);
+    }
+
+    private Task<bool> ReconcileLocalSessionAsync(PaymentSession session, CancellationToken cancellationToken)
+        => unitOfWork.ExecuteAsync(async token =>
+        {
+            await locks.AcquireAsync($"payment:{session.BookingId:D}", token);
+            var stored = await db.Set<PaymentSession>().SingleAsync(s => s.Id == session.Id, token);
+            if (stored.SessionStatus == PaymentSessionStatus.Succeeded) return false; // reread verified transaction next pass
+            if (stored.SessionStatus is PaymentSessionStatus.Closed ||
+                ((stored.SessionStatus is PaymentSessionStatus.Pending or PaymentSessionStatus.Unknown) && stored.ExpiresAt <= clock.UtcNow))
+            {
+                stored.SessionStatus = PaymentSessionStatus.Expired;
+                stored.ClosedAt = clock.UtcNow;
+            }
+            return stored.SessionStatus is PaymentSessionStatus.Expired or PaymentSessionStatus.Failed;
+        }, cancellationToken);
 
     private Task<bool> CloseSessionAsync(
         PaymentSession session, PaymentSessionStatus target, CancellationToken cancellationToken)
@@ -336,7 +405,7 @@ public sealed class PaymentGatewayResultService(
             TransactionId = transaction.Id,
             RefundPurpose = isDuplicate ? RefundPurpose.Duplicate : RefundPurpose.LateSuccess,
             Amount = transaction.Amount,
-            RefundMethod = RefundMethod.Vnpay,
+            RefundMethod = transaction.IsSimulated ? RefundMethod.CashSimulated : RefundMethod.Vnpay,
             RefundStatus = RefundStatus.Pending,
             ReasonCode = reason,
             CreatedAt = now

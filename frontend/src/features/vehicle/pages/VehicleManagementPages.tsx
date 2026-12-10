@@ -9,6 +9,12 @@ import { useLoad } from '../../booking/components/useBookingLoad'
 import { ErrorNotice, Pagination } from '../../booking/components/bookingUi'
 import { vehicleApi, vehicleRequest, jsonBody, queryString, downloadPrivateVehicleFile } from '../vehicleApi'
 import type { OwnerVehicleDto, VehicleView } from '../vehicleApi'
+import { useConfirmDialog } from '../../../shared/components/useConfirmDialog'
+import { getProvinceName, provinces } from '../../../shared/utils/provinces'
+import { vehicleLabel, submissionIssueLabel } from '../vehicleManagementLabels'
+import { SearchDateOnly, SearchDateTime } from '../components/VehicleSearchControls'
+import { vietnamNow, calendarValue, shiftMinutes } from '../vehicleSearchCalendar'
+import './vehicleSearch.css'
 
 const emptyVehicle: VehicleUpsertRequest = {
   licensePlate: '',
@@ -27,6 +33,21 @@ const emptyVehicle: VehicleUpsertRequest = {
   description: '',
   inspectionRequired: true,
   version: null
+}
+
+const approvalDecisionOptions = [
+  { value: '', label: 'Chọn quyết định' },
+  { value: 'APPROVE', label: 'Duyệt' },
+  { value: 'REJECT', label: 'Từ chối' }
+] as const
+
+function todayIsoDate() {
+  return vietnamNow().slice(0, 10)
+}
+
+function formatDateOnly(value?: string | null) {
+  if (!value) return 'Không có'
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split('-').reverse().join('/') : value
 }
 
 function SelectField({
@@ -54,7 +75,7 @@ function SelectField({
 
         {values.map(x => (
           <option key={x} value={x}>
-            {x}
+            {vehicleLabel(x)}
           </option>
         ))}
       </select>
@@ -220,7 +241,7 @@ export function VehicleManagementList({
                   </h2>
 
                   <span className="rounded bg-slate-100 px-2 py-1 text-xs">
-                    {v.approvalStatus} · {v.listingStatus}
+                    {vehicleLabel(v.approvalStatus)} · {vehicleLabel(v.listingStatus)}
                   </span>
                 </div>
 
@@ -330,8 +351,8 @@ function VehicleForm({
     ['licensePlate', 'Biển số', 24],
     ['brand', 'Hãng xe', 80],
     ['model', 'Dòng xe', 80],
-    ['provinceCode', 'Mã tỉnh/thành', 20],
-    ['districtName', 'Quận/huyện', 100],
+    ['provinceCode', 'Tỉnh / Thành phố', 20],
+    ['districtName', 'Quận / Huyện (cũ)', 100],
     ['pickupAddress', 'Địa chỉ nhận xe', 250]
   ] as const
 
@@ -363,8 +384,11 @@ function VehicleForm({
               required
               maxLength={max}
               value={data[k]}
+              list={k === 'provinceCode' ? 'vehicle-province-codes' : undefined}
+              placeholder={k === 'provinceCode' ? 'Chọn hoặc nhập mã tỉnh/thành phố' : k === 'districtName' ? 'Ví dụ: Quận 7' : undefined}
               onChange={e => change(k, e.target.value)}
             />
+            {k === 'provinceCode' && <><datalist id="vehicle-province-codes">{provinces.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}</datalist><small className="text-slate-500">{data.provinceCode && getProvinceName(data.provinceCode) !== data.provinceCode ? getProvinceName(data.provinceCode) : 'Sử dụng mã tỉnh/thành phố trong danh mục hệ thống.'}</small></>}
           </label>
         ))}
 
@@ -426,14 +450,17 @@ function VehicleForm({
         />
       </label>
 
-      <label className="flex gap-2">
-        <input
-          type="checkbox"
-          checked={data.inspectionRequired}
-          onChange={e => change('inspectionRequired', e.target.checked)}
-        />
-        Cần giấy đăng kiểm (nếu miễn phải được Admin xác nhận)
-      </label>
+      <div className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3">
+        <label className="flex items-center gap-2 font-medium">
+          <input
+            type="checkbox"
+            checked={!data.inspectionRequired}
+            onChange={e => change('inspectionRequired', !e.target.checked)}
+          />
+          Xin miễn nộp giấy đăng kiểm
+        </label>
+        <p className="text-sm text-slate-600">Chỉ chọn nếu xe thuộc diện được miễn theo quy định. Quản trị viên phải kiểm tra và ghi lý do miễn khi duyệt. Nếu không được miễn, hãy tải lên giấy đăng kiểm còn hiệu lực.</p>
+      </div>
 
       <ErrorNotice error={action.error} />
 
@@ -497,6 +524,8 @@ function ManagementContent({
   const action = useAction(reload)
   const [reason, setReason] = useState('')
   const [publish, setPublish] = useState(true)
+  const { confirm, dialog } = useConfirmDialog()
+  const submissionIssues = v.submissionIssues
 
   const owner = view === 'owner'
 
@@ -506,19 +535,32 @@ function ManagementContent({
     v.listingStatus !== 'SUSPENDED' &&
     v.approvalStatus !== 'PENDING'
 
-  function transition(name: string, body?: unknown) {
-    if (window.confirm('Xác nhận thao tác?')) {
-      void action.run(() =>
-        vehicleApi.action(view, v.vehicleId, name, body)
-      )
+  async function transition(name: string, body?: unknown) {
+    if (name === 'submit-review') {
+      if (!submissionIssues || submissionIssues.length) return
+      if (!await confirm('Quản trị viên sẽ kiểm tra thông tin và giấy tờ. Xe chưa thể nhận yêu cầu thuê trong thời gian chờ duyệt.', {
+        title: 'Gửi xe để chờ duyệt', confirmLabel: 'Xác nhận gửi duyệt',
+        details: [
+          `Xe: ${v.information.brand} ${v.information.model} · ${v.information.licensePlate}`,
+          `Giá: ${formatMoney(v.information.hourlyRate)}/giờ · ${formatMoney(v.information.dailyRate)}/ngày`,
+          `Hồ sơ: ${v.images.length} ảnh, đủ giấy tờ bắt buộc để gửi duyệt`,
+          v.information.inspectionRequired ? 'Giấy đăng kiểm: bắt buộc' : 'Có đề nghị miễn đăng kiểm, chờ quản trị viên xác nhận',
+          publish ? 'Tự động công khai sau khi được duyệt' : 'Tiếp tục ẩn xe sau khi được duyệt',
+        ],
+      })) return
+    } else {
+      const messages: Record<string, string> = { hide: 'Ẩn xe khỏi danh sách tìm kiếm?', restore: 'Hiển thị lại xe?', delete: 'Xóa xe khỏi danh sách quản lý?', reinstate: 'Gỡ đình chỉ xe?', suspend: 'Đình chỉ xe?' }
+      if (!await confirm(messages[name] ?? 'Xác nhận thao tác?')) return
     }
+    void action.run(() => vehicleApi.action(view, v.vehicleId, name, body))
   }
 
   return (
     <>
+      {dialog}
       <Section title={`${v.information.brand} ${v.information.model}`}>
         <p>
-          {v.approvalStatus} · {v.listingStatus}
+          {vehicleLabel(v.approvalStatus)} · {vehicleLabel(v.listingStatus)}
         </p>
 
         <p>
@@ -528,8 +570,8 @@ function ManagementContent({
         <p>
           {v.information.manufactureYear} ·{' '}
           {v.information.seatingCapacity} chỗ ·{' '}
-          {v.information.transmissionType} ·{' '}
-          {v.information.fuelType}
+          {vehicleLabel(v.information.transmissionType)} ·{' '}
+          {vehicleLabel(v.information.fuelType)}
         </p>
 
         <p>
@@ -558,6 +600,19 @@ function ManagementContent({
       <Section title="Trạng thái hồ sơ">
         <ErrorNotice error={action.error} />
 
+        {editable && ['DRAFT', 'REJECTED'].includes(v.approvalStatus) && (
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <h3 className="font-semibold">Điều kiện gửi duyệt</h3>
+            {!submissionIssues ? <p className="text-sm text-amber-800">Chưa tải được checklist hồ sơ. Vui lòng khởi động lại Backend phiên bản mới và tải lại trang.</p> : submissionIssues.length === 0 ? (
+              <p className="text-sm font-medium text-green-700">✓ Hồ sơ đủ điều kiện gửi duyệt.</p>
+            ) : (
+              <><p className="text-sm text-amber-800">Vui lòng bổ sung các mục sau trước khi gửi duyệt:</p>
+                <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
+                  {submissionIssues.map(issue => <li key={issue}><a className="text-blue-700 underline underline-offset-2" href={issue === 'IMAGE_COUNT' || issue === 'PRIMARY_IMAGE' ? '#vehicle-images' : '#vehicle-documents'}>{submissionIssueLabel(issue, v.images.length)}</a></li>)}
+                </ul></>
+            )}
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           {editable &&
             ['DRAFT', 'REJECTED'].includes(v.approvalStatus) && (
@@ -573,9 +628,9 @@ function ManagementContent({
 
                 <button
                   className={button}
-                  disabled={action.busy}
+                  disabled={action.busy || !submissionIssues || submissionIssues.length > 0}
                   onClick={() =>
-                    transition('submit-review', {
+                    void transition('submit-review', {
                       publishOnApproval: publish
                     })
                   }
@@ -652,17 +707,12 @@ function ManagementContent({
         )}
       </Section>
 
-      <ImagesPanel
-        v={v}
-        editable={editable}
-        reload={reload}
-      />
-
-      <DocumentsPanel
-        v={v}
-        editable={editable}
-        reload={reload}
-      />
+      <div id="vehicle-images" className="scroll-mt-24">
+        <ImagesPanel v={v} editable={editable} reload={reload} />
+      </div>
+      <div id="vehicle-documents" className="scroll-mt-24">
+        <DocumentsPanel v={v} editable={editable} reload={reload} />
+      </div>
 
       {view === 'admin' &&
         v.approvalStatus === 'PENDING' &&
@@ -843,6 +893,7 @@ function DocumentsPanel({
   const [file, setFile] = useState<File | null>(null)
   const [type, setType] = useState('REGISTRATION')
   const [expiry, setExpiry] = useState('')
+  const expiryValid = expiry ? expiry >= todayIsoDate() && calendarValue(expiry, '00', '00') !== null : type === 'REGISTRATION'
 
   const action = useAction(reload)
   const base = `/owner/vehicles/${v.vehicleId}/documents`
@@ -850,7 +901,7 @@ function DocumentsPanel({
   return (
     <Section title="Giấy tờ phương tiện">
       <p>
-        Hồ sơ riêng tư, chỉ Owner và Admin được truy cập.
+        Hồ sơ riêng tư, chỉ chủ xe và quản trị viên được truy cập.
         Mỗi lần thay thế tạo phiên bản mới.
       </p>
 
@@ -862,11 +913,10 @@ function DocumentsPanel({
           key={d.documentId}
         >
           <p>
-            {d.documentType} · v{d.documentVersion} ·{' '}
-            {d.documentStatus}
+            {vehicleLabel(d.documentType)} · v{d.documentVersion} · {vehicleLabel(d.documentStatus)}
           </p>
 
-          <p>Hạn: {d.expiresOn ?? 'Không có'}</p>
+          <p>Hạn: {formatDateOnly(d.expiresOn)}</p>
 
           {d.rejectionReason && (
             <p>{d.rejectionReason}</p>
@@ -898,7 +948,7 @@ function DocumentsPanel({
           onSubmit={e => {
             e.preventDefault()
 
-            if (!file) return
+            if (!file || !expiryValid) return
 
             const form = new FormData()
 
@@ -921,19 +971,16 @@ function DocumentsPanel({
             label="Loại giấy tờ"
             value={type}
             values={VehicleDocumentTypeValues}
-            change={setType}
+            change={value => { setType(value); setExpiry('') }}
           />
 
-          <label>
-            Hết hạn
-            <input
-              className={field}
-              type="date"
-              required={type !== 'REGISTRATION'}
-              value={expiry}
-              onChange={e => setExpiry(e.target.value)}
-            />
-          </label>
+          <div className="space-y-2">
+            <SearchDateOnly label="Ngày hết hạn" value={expiry} onChange={setExpiry} min={todayIsoDate()} disabled={action.busy} />
+            <p className="text-sm text-slate-500">
+              {type === 'REGISTRATION' ? 'Có thể để trống nếu giấy đăng ký xe không có hạn.' : 'Bắt buộc chọn ngày hết hạn của giấy tờ.'}
+            </p>
+            {expiry && !expiryValid && <p className="text-sm text-red-700" role="alert">Ngày hết hạn không hợp lệ hoặc đã qua.</p>}
+          </div>
 
           <input
             className={field}
@@ -947,7 +994,7 @@ function DocumentsPanel({
 
           <button
             className={button}
-            disabled={action.busy || !file}
+            disabled={action.busy || !file || !expiryValid}
           >
             Tải lên / thay thế
           </button>
@@ -964,36 +1011,45 @@ function ReviewPanel({
   v: OwnerVehicleDto
   reload: () => void
 }) {
-  const [decisions, setDecisions] =
-    useState<Record<string, string>>({})
-
-  const [reasons, setReasons] =
-    useState<Record<string, string>>({})
-
+  const [decisions, setDecisions] = useState<Record<string, string>>({})
+  const [reasons, setReasons] = useState<Record<string, string>>({})
+  const [listingDecision, setListingDecision] = useState('')
   const [reason, setReason] = useState('')
   const [exemption, setExemption] = useState('')
+  const { confirm, dialog } = useConfirmDialog()
 
   const action = useAction(reload)
 
   const current = Array.from(
-    v.documents.reduce(
-      (map, d) => {
-        const old = map.get(d.documentType)
-
-        if (!old || old.documentVersion < d.documentVersion) {
-          map.set(d.documentType, d)
-        }
-
-        return map
-      },
-      new Map<string, VehicleDocumentDto>()
-    ).values()
+    v.documents.reduce((map, d) => {
+      const old = map.get(d.documentType)
+      if (!old || old.documentVersion < d.documentVersion) {
+        map.set(d.documentType, d)
+      }
+      return map
+    }, new Map<string, VehicleDocumentDto>()).values()
   )
 
-  function review(decision: 'APPROVE' | 'REJECT') {
-    if (!window.confirm('Xác nhận kết quả duyệt hồ sơ?')) {
-      return
-    }
+  const canApprove =
+    listingDecision === 'APPROVE' &&
+    current.every(
+      d =>
+        decisions[d.documentId] !== 'REJECT' &&
+        (d.documentStatus === 'APPROVED' || decisions[d.documentId] === 'APPROVE')
+    ) &&
+    (v.information.inspectionRequired || Boolean(exemption.trim()))
+
+  const canReject =
+    listingDecision === 'REJECT' &&
+    reason.trim().length > 0 &&
+    current.every(
+      d =>
+        decisions[d.documentId] !== 'REJECT' ||
+        !!reasons[d.documentId]?.trim()
+    )
+
+  async function submitReview() {
+    if (action.busy || (!canApprove && !canReject)) return
 
     const documentDecisions = current
       .filter(d => decisions[d.documentId])
@@ -1004,130 +1060,151 @@ function ReviewPanel({
         reason: reasons[d.documentId] || null
       }))
 
+    const approved = listingDecision === 'APPROVE'
+    if (!await confirm(approved ? 'Xác nhận phê duyệt hồ sơ và các giấy tờ đã chọn?' : 'Xác nhận từ chối hồ sơ xe?', {
+      title: approved ? 'Xác nhận duyệt xe' : 'Xác nhận từ chối xe',
+      confirmLabel: approved ? 'Duyệt ngay' : 'Xác nhận từ chối',
+      details: [
+        `Xe: ${v.information.brand} ${v.information.model} · ${v.information.licensePlate}`,
+        ...current.map(d => `${vehicleLabel(d.documentType)}: ${decisions[d.documentId] ? vehicleLabel(decisions[d.documentId]) : 'Giữ nguyên'}${decisions[d.documentId] === 'REJECT' ? ` — ${reasons[d.documentId]}` : ''}`),
+        ...(!approved ? [`Lý do: ${reason}`] : []),
+        ...(approved && !v.information.inspectionRequired ? [`Lý do miễn đăng kiểm: ${exemption}`] : []),
+      ],
+    })) return
+
     void action.run(() =>
-      vehicleApi.action(
-        'admin',
-        v.vehicleId,
-        'review',
-        {
-          decision,
-          reason: reason || null,
-          documentDecisions,
-          inspectionExemptionReason: exemption || null,
-          existingVehicleIdentityId: null,
-          version: v.version
-        }
-      )
+      vehicleApi.action('admin', v.vehicleId, 'review', {
+        decision: listingDecision,
+        reason: reason || null,
+        documentDecisions,
+        inspectionExemptionReason: exemption || null,
+        existingVehicleIdentityId: null,
+        version: v.version
+      })
     )
   }
 
   return (
     <Section title="Duyệt xe và giấy tờ">
+      {dialog}
       <ErrorNotice error={action.error} />
 
-      {current.map(d => (
-        <div
-          key={d.documentId}
-          className="rounded border p-3 space-y-2"
-        >
-          <p>
-            {d.documentType} · {d.documentStatus}
-          </p>
+      <div className="space-y-4">
+        {current.map(d => (
+          <div
+            key={d.documentId}
+            className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4"
+          >
+            <div className="space-y-1">
+              <p className="font-semibold text-slate-900">
+                {vehicleLabel(d.documentType)}
+              </p>
+              <p className="text-sm text-slate-500">
+                Trạng thái hiện tại: {vehicleLabel(d.documentStatus)}
+              </p>
+              <p className="text-sm text-slate-500">
+                Hết hạn: {formatDateOnly(d.expiresOn)}
+              </p>
+            </div>
 
-          <SelectField
-            label="Quyết định"
-            value={decisions[d.documentId] ?? ''}
-            values={['APPROVE', 'REJECT']}
-            change={value =>
-              setDecisions(old => ({
-                ...old,
-                [d.documentId]: value
-              }))
-            }
-            all
-          />
-
-          {decisions[d.documentId] === 'REJECT' && (
-            <label>
-              Lý do từ chối giấy tờ
-
-              <input
+            <label className="block">
+              <span className="mb-1 block font-medium">Lựa chọn</span>
+              <select
                 className={field}
-                maxLength={1000}
-                value={reasons[d.documentId] ?? ''}
+                value={decisions[d.documentId] ?? ''}
                 onChange={e =>
-                  setReasons(old => ({
+                  setDecisions(old => ({
                     ...old,
                     [d.documentId]: e.target.value
                   }))
                 }
-              />
+              >
+                {approvalDecisionOptions.map(x => (
+                  <option key={x.value} value={x.value}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>
             </label>
-          )}
-        </div>
-      ))}
 
-      {!v.information.inspectionRequired && (
-        <label>
-          Lý do miễn đăng kiểm
+            {decisions[d.documentId] === 'REJECT' && (
+              <label className="block">
+                <span className="mb-1 block font-medium">
+                  Lý do từ chối giấy tờ
+                </span>
+                <textarea
+                  className={field}
+                  maxLength={1000}
+                  rows={3}
+                  value={reasons[d.documentId] ?? ''}
+                  onChange={e =>
+                    setReasons(old => ({
+                      ...old,
+                      [d.documentId]: e.target.value
+                    }))
+                  }
+                />
+              </label>
+            )}
+          </div>
+        ))}
 
-          <textarea
+        {!v.information.inspectionRequired && (
+          <label className="block">
+            <span className="mb-1 block font-medium">Lý do miễn đăng kiểm</span>
+            <textarea
+              className={field}
+              rows={3}
+              maxLength={1000}
+              value={exemption}
+              onChange={e => setExemption(e.target.value)}
+            />
+          </label>
+        )}
+
+        <label className="block">
+          <span className="mb-1 block font-medium">Quyết định hồ sơ xe</span>
+          <select
             className={field}
-            maxLength={1000}
-            value={exemption}
-            onChange={e => setExemption(e.target.value)}
-          />
+            value={listingDecision}
+            onChange={e => setListingDecision(e.target.value)}
+          >
+            <option value="">Chọn quyết định</option>
+            <option value="APPROVE">Duyệt xe</option>
+            <option value="REJECT">Từ chối xe</option>
+          </select>
         </label>
-      )}
 
-      <label>
-        Lý do từ chối listing
+        {listingDecision === 'REJECT' && (
+          <label className="block">
+            <span className="mb-1 block font-medium">Lý do từ chối hồ sơ xe</span>
+            <textarea
+              className={field}
+              rows={4}
+              maxLength={1000}
+              value={reason}
+              onChange={e => setReason(e.target.value)}
+            />
+          </label>
+        )}
 
-        <textarea
-          className={field}
-          maxLength={1000}
-          value={reason}
-          onChange={e => setReason(e.target.value)}
-        />
-      </label>
-
-      <div className="flex gap-2">
-        <button
-          className={button}
-          disabled={
-            action.busy ||
-            (!v.information.inspectionRequired &&
-              !exemption.trim()) ||
-            current.some(
-              d =>
-                decisions[d.documentId] === 'REJECT' ||
-                (
-                  d.documentStatus !== 'APPROVED' &&
-                  decisions[d.documentId] !== 'APPROVE'
-                )
-            )
-          }
-          onClick={() => review('APPROVE')}
-        >
-          Duyệt
-        </button>
-
-        <button
-          className={secondary}
-          disabled={
-            action.busy ||
-            !reason.trim() ||
-            current.some(
-              d =>
-                decisions[d.documentId] === 'REJECT' &&
-                !reasons[d.documentId]?.trim()
-            )
-          }
-          onClick={() => review('REJECT')}
-        >
-          Từ chối
-        </button>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            className={button}
+            disabled={
+              action.busy ||
+              !listingDecision ||
+              (listingDecision === 'APPROVE' && !canApprove) ||
+              (listingDecision === 'REJECT' && !canReject)
+            }
+            onClick={() => void submitReview()}
+          >
+            Xác nhận kết quả
+          </button>
+        </div>
       </div>
+
     </Section>
   )
 }
@@ -1235,6 +1312,7 @@ function PeriodsPanel({
           onSubmit={e => {
             e.preventDefault()
 
+            if (!start || !end || end <= start || start <= vietnamNow() || end > shiftMinutes(start, 366 * 1440)) return
             void action.run(() =>
               vehicleRequest(
                 edit
@@ -1251,30 +1329,12 @@ function PeriodsPanel({
           }}
         >
           <div className="grid gap-2 sm:grid-cols-2">
-            <label>
-              Từ (GMT+7)
-
-              <input
-                type="datetime-local"
-                className={field}
-                required
-                value={start}
-                onChange={e => setStart(e.target.value)}
-              />
-            </label>
-
-            <label>
-              Đến (GMT+7)
-
-              <input
-                type="datetime-local"
-                className={field}
-                required
-                value={end}
-                onChange={e => setEnd(e.target.value)}
-              />
-            </label>
+            <SearchDateTime label="Bắt đầu khoảng chặn" mode="future" value={start} onChange={setStart} disabled={action.busy}/>
+            <SearchDateTime label="Kết thúc khoảng chặn" mode="future" value={end} onChange={setEnd} min={start ? shiftMinutes(start, 1) : ''} max={start ? shiftMinutes(start, 366 * 1440) : ''} disabled={action.busy}/>
           </div>
+          {start && start <= vietnamNow() && <p role="alert" className="text-sm text-red-700">Thời điểm bắt đầu khoảng chặn phải ở tương lai.</p>}
+          {start && end && end <= start && <p role="alert" className="text-sm text-red-700">Thời điểm kết thúc phải sau thời điểm bắt đầu.</p>}
+          {start && end && end > shiftMinutes(start, 366 * 1440) && <p role="alert" className="text-sm text-red-700">Khoảng chặn tối đa 366 ngày.</p>}
 
           <label>
             Lý do
@@ -1290,7 +1350,7 @@ function PeriodsPanel({
 
           <button
             className={button}
-            disabled={action.busy}
+            disabled={action.busy || !start || !end || start <= vietnamNow() || end <= start || end > shiftMinutes(start, 366 * 1440)}
           >
             {edit
               ? 'Cập nhật khoảng chặn'

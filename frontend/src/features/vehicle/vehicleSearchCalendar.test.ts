@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calendarDays, calendarLabel, calendarValue, monthShift, vietnamNow, earliestPickup, rentalPeriodError, rentalSearchParams, readRentalSearchParams } from './vehicleSearchCalendar'
+import { calendarDays, calendarLabel, calendarValue, monthShift, vietnamNow, earliestPickup, rentalPeriodError, rentalSearchParams, readRentalSearchParams, calendarLowerBound, calendarInitialValue } from './vehicleSearchCalendar'
 
 describe('vehicle search calendar', () => {
   it('uses Vietnam time regardless of browser timezone', () => expect(vietnamNow(new Date('2026-12-09T17:30:00Z'))).toBe('2026-12-10T00:30'))
@@ -48,5 +48,21 @@ describe('rental details navigation', () => {
   })
   it('rejects invalid dates before calculating duration', () => {
     expect(rentalPeriodError('2026-02-30T12:00','2026-03-02T12:00')).toBe('Ngày hoặc giờ không hợp lệ.')
+  })
+})
+
+
+describe('calendar shared by different business forms', () => {
+  const now = new Date('2026-12-09T17:30:25Z')
+  it('keeps rental lead time unchanged', () => expect(calendarLowerBound('rental', '', now)).toBe('2026-12-10T00:46'))
+  it('allows owner blocking from the next minute, not rental lead time', () => expect(calendarLowerBound('future', '', now)).toBe('2026-12-10T00:31'))
+  it('allows historical filter and promotion dates', () => expect(calendarLowerBound('any', '', now)).toBe(''))
+  it('preserves an existing historical promotion value', () => expect(calendarInitialValue('2026-11-01T08:15', '', '', now)).toBe('2026-11-01T08:15'))
+  it('honors an explicit minimum independent of rental duration', () => expect(calendarLowerBound('any', '2026-11-01T08:16', now)).toBe('2026-11-01T08:16'))
+  it('clamps the initial date to the minimum', () => expect(calendarInitialValue('', '2026-12-11T09:00', '', now)).toBe('2026-12-11T09:00'))
+  it('clamps the initial date to a historical maximum', () => expect(calendarInitialValue('', '', '2026-11-30T12:00', now)).toBe('2026-11-30T12:00'))
+  it('keeps historical years when navigating the calendar', () => {
+    expect(monthShift('0099-12', 1)).toBe('0100-01')
+    expect(calendarDays('0096-02')).toContain('0096-02-29')
   })
 })

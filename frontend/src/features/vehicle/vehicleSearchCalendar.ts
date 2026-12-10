@@ -1,16 +1,21 @@
 const two = (n: number) => String(n).padStart(2, '0')
+function utcDate(year: number, month: number, day: number): Date {
+  const date = new Date(0)
+  date.setUTCFullYear(year, month, day)
+  return date
+}
 export function vietnamNow(now = new Date()): string {
   return new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 16)
 }
 export function monthShift(month: string, offset: number): string {
   const [year, number] = month.split('-').map(Number)
-  return new Date(Date.UTC(year, number - 1 + offset, 1)).toISOString().slice(0, 7)
+  return utcDate(year, number - 1 + offset, 1).toISOString().slice(0, 7)
 }
 export function calendarDays(month: string): string[] {
   const [year, number] = month.split('-').map(Number)
-  const first = new Date(Date.UTC(year, number - 1, 1))
+  const first = utcDate(year, number - 1, 1)
   const mondayOffset = (first.getUTCDay() + 6) % 7
-  return Array.from({ length: 42 }, (_, i) => new Date(Date.UTC(year, number - 1, i - mondayOffset + 1)).toISOString().slice(0, 10))
+  return Array.from({ length: 42 }, (_, i) => utcDate(year, number - 1, i - mondayOffset + 1).toISOString().slice(0, 10))
 }
 export function calendarValue(day: string, hour: string, minute: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{1,2}$/.test(hour) || !/^\d{1,2}$/.test(minute)) return null
@@ -62,4 +67,17 @@ export function readRentalSearchParams(search: string) {
   const params = new URLSearchParams(search)
   const start = params.get('start') ?? '', end = params.get('end') ?? ''
   return { start: isRentalLocalTime(start) ? start : '', end: isRentalLocalTime(end) ? end : '' }
+}
+
+// Rental-specific lead time must not leak into filters, promotions, or admin audit forms.
+export type CalendarTimeMode = 'rental' | 'future' | 'any'
+export function calendarLowerBound(mode: CalendarTimeMode, min = '', now = new Date()): string {
+  const lower = mode === 'rental' ? earliestPickup(now) : mode === 'future' ? shiftMinutes(vietnamNow(now), 1) : ''
+  return min > lower ? min : lower
+}
+export function calendarInitialValue(value: string, lower = '', upper = '', now = new Date()): string {
+  let initial = isRentalLocalTime(value) ? value : vietnamNow(now)
+  if (lower && initial < lower) initial = lower
+  if (upper && initial > upper) initial = upper
+  return initial
 }

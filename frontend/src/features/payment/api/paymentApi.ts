@@ -60,6 +60,11 @@ export const paymentApi = {
       signal,
     }),
 
+  confirmSimulation: (sessionId: string) =>
+    readData<PaymentSessionDto>(`/payment-sessions/${encodeURIComponent(sessionId)}/simulate-confirm`, {
+      method: 'POST',
+    }),
+
   getSummary: (bookingId: string, signal?: AbortSignal) =>
     readData<PaymentSummaryDto>(`${bookingPath(bookingId)}/payment-summary`, { signal }),
 

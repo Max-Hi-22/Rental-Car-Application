@@ -14,6 +14,8 @@ import { button, secondary, field, panel, errorText, toVietnamUtc, canEditReject
 import { ErrorNotice } from './bookingUi'
 import { CancellationPolicyNotice } from './CancellationPolicyNotice'
 import { useLoad } from './useBookingLoad'
+import { rentalAvailabilityMessage } from './rentalAvailability'
+import { ApiClientError } from '../../../shared/api/apiClient'
 
 type PendingSubmission = { quote: RentalQuoteDto; request: CreateBookingRequest; key: string }
 
@@ -41,7 +43,21 @@ function RentalForm({ vehicleId, initialSearch, canQuote, ready, signedIn }: { v
   const valid = Boolean(start && end && !periodError)
   const loadQuote = useCallback(async (signal: AbortSignal) => {
     if (!ready || !canQuote || !valid) return null
-    return bookingApi.quote({ vehicleId, scheduledStartAt: toVietnamUtc(start), scheduledEndAt: toVietnamUtc(end), promotionCode: appliedCode || null }, signal)
+    const scheduledStartAt = toVietnamUtc(start), scheduledEndAt = toVietnamUtc(end)
+    // Reuse the authoritative occupancy API, never add the 120-minute buffer again in the browser.
+    const check = () => vehicleApi.availability(vehicleId, scheduledStartAt, scheduledEndAt, signal)
+    const before = await check()
+    if (!before.isAvailable) throw new Error(rentalAvailabilityMessage(before))
+    try {
+      return await bookingApi.quote({ vehicleId, scheduledStartAt, scheduledEndAt, promotionCode: appliedCode || null }, signal)
+    } catch (error) {
+      // A concurrent acceptance can invalidate the interval after the preflight.
+      if (error instanceof ApiClientError && error.errors.some(e => ['VEHICLE_UNAVAILABLE', 'VEHICLE_SCHEDULE_CONFLICT'].includes(e.code))) {
+        const latest = await check().catch(() => null)
+        if (latest && !latest.isAvailable) throw new Error(rentalAvailabilityMessage(latest))
+      }
+      throw error
+    }
   }, [vehicleId, start, end, appliedCode, canQuote, ready, valid])
   const result = useLoad(loadQuote, revision)
   const loadAvailability = useCallback(async (signal: AbortSignal) => {
@@ -81,7 +97,10 @@ function RentalForm({ vehicleId, initialSearch, canQuote, ready, signedIn }: { v
     } catch (err) {
       // Unknown outcome: keep the original payload and key; never silently create a second booking.
       if (canEditRejectedSubmission(err)) { setPending(null); refreshQuote() }
-      setSubmitError(errorText(err))
+      if (err instanceof ApiClientError && err.errors.some(e => ['VEHICLE_UNAVAILABLE', 'VEHICLE_SCHEDULE_CONFLICT'].includes(e.code))) {
+        const latest = await vehicleApi.availability(vehicleId, toVietnamUtc(start), toVietnamUtc(end)).catch(() => null)
+        setSubmitError(latest && !latest.isAvailable ? rentalAvailabilityMessage(latest) : errorText(err))
+      } else setSubmitError(errorText(err))
     } finally { inFlight.current = false; setBusy(false) }
   }
 
@@ -99,7 +118,7 @@ function RentalForm({ vehicleId, initialSearch, canQuote, ready, signedIn }: { v
       {periodError && <ErrorNotice error={periodError}/>}
       {(!start || !end) && <p className="text-sm text-slate-500">Chọn đầy đủ ngày nhận và trả xe để xem báo giá.</p>}
       {ready && !canQuote && <div className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{signedIn ? <>Cần tài khoản khách thuê đã xác minh để gửi yêu cầu. <Link className="underline" to="/account">Kiểm tra hồ sơ</Link>.</> : <>Vui lòng <Link className="underline" to="/login">đăng nhập</Link> bằng tài khoản khách thuê để xem báo giá và đặt xe.</>}</div>}
-      {valid && ready && !canQuote && <><ErrorNotice error={availability.error}/>{availability.loading ? <p role="status">Đang kiểm tra lịch thuê…</p> : availability.data && <p className={availability.data.isAvailable ? 'text-green-700' : 'text-red-700'}>{availability.data.isAvailable ? 'Xe có thể thuê trong khoảng đã chọn.' : 'Xe không khả dụng trong khoảng đã chọn.'}</p>}</>}
+      {valid && ready && !canQuote && <><ErrorNotice error={availability.error}/>{availability.loading ? <p role="status">Đang kiểm tra lịch thuê…</p> : availability.data && <p className={availability.data.isAvailable ? 'text-green-700' : 'text-red-700'}>{availability.data.isAvailable ? 'Xe có thể thuê trong khoảng đã chọn.' : rentalAvailabilityMessage(availability.data)}</p>}</>}
       {valid && canQuote && <div className="space-y-2 rounded-xl border border-slate-200 p-3">
         <label className="block text-sm font-medium" htmlFor="rental-voucher">Mã ưu đãi (không bắt buộc)</label>
         <div className="flex flex-wrap gap-2"><input id="rental-voucher" className={`${field} min-w-0 flex-1`} value={code} onChange={e => { setCode(e.target.value); setAcceptedQuoteId('') }} placeholder="Nhập mã voucher" maxLength={64}/><button type="button" className={secondary} onClick={() => applyCode(code)}>Áp dụng</button></div>

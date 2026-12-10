@@ -1,3 +1,4 @@
+import { SearchDateTime } from '../../vehicle/components/VehicleSearchControls'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../../../shared/components/EmptyState'
@@ -91,15 +92,9 @@ export function OwnerSettlementsPage() {
           </select>
         </label>
 
-        <label className="block text-sm">
-          Ghi nhận từ (UTC+7)
-          <input className={field} type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </label>
+        <SearchDateTime label="Ghi nhận từ" mode="any" value={from} onChange={setFrom}/>
 
-        <label className="block text-sm">
-          Ghi nhận trước (UTC+7)
-          <input className={field} type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
-        </label>
+        <SearchDateTime label="Ghi nhận trước" mode="any" value={to} onChange={setTo}/>
 
         <div className="sm:col-span-3">
           <button type="submit" className={secondary}>

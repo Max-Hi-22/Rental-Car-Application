@@ -3,7 +3,7 @@ import type { PagedDto } from '../../shared/types/api'
 import type { VehicleSummaryDto, VehicleUpsertRequest, VehicleDocumentDto, UnavailablePeriodDto, ReviewDto, PromotionSummaryDto } from '../../shared/types/contracts'
 import type { ApprovalStatus, ListingStatus, FuelType } from '../../shared/types/enums'
 export interface VehicleImageDto { imageId: string; fileId: string; isPrimary: boolean; sortOrder: number; url: string; version: string }
-export interface OwnerVehicleDto { vehicleId: string; vehicleIdentityId: string; ownerId: string; information: VehicleUpsertRequest; approvalStatus: ApprovalStatus; listingStatus: ListingStatus; approvalReason: string | null; priceVersion: number; images: VehicleImageDto[]; documents: VehicleDocumentDto[]; version: string }
+export interface OwnerVehicleDto { vehicleId: string; vehicleIdentityId: string; ownerId: string; information: VehicleUpsertRequest; approvalStatus: ApprovalStatus; listingStatus: ListingStatus; approvalReason: string | null; priceVersion: number; images: VehicleImageDto[]; documents: VehicleDocumentDto[]; version: string; submissionIssues: string[] }
 export interface VehicleDetailDto { summary: VehicleSummaryDto; fuelType: FuelType; description: string; images: VehicleImageDto[]; ownerDisplayName: string }
 export interface VehicleAvailabilityDto { isAvailable: boolean; reasonCode: string | null; blockedUntilAt: string | null; intervals: {startAt:string;endAt:string;kind:string}[] }
 export type VehicleView = 'owner' | 'admin'

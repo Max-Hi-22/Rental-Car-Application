@@ -111,7 +111,7 @@ export function BookingPaymentPanel({
           setActiveSession(updated)
           if (updated.sessionStatus !== 'PENDING') {
             window.clearInterval(timer)
-            setNotice('Thanh toán tiền mặt mô phỏng đã được xác nhận.')
+            setNotice(updated.sessionStatus === 'SUCCEEDED' ? 'Đã ghi nhận thanh toán tiền mặt (kiểm thử).' : `Phiên thanh toán: ${sessionStatusText[updated.sessionStatus]}.`)
             await refreshPaymentDetails()
             onPaymentUpdated()
           }
@@ -153,7 +153,7 @@ export function BookingPaymentPanel({
         return
       }
       if (session.paymentMethod === 'CASH_SIMULATED') {
-        setNotice('Đã tạo yêu cầu thanh toán tiền mặt mô phỏng. Hệ thống sẽ tự xác nhận sau vài giây.')
+        setNotice('Đã tạo yêu cầu thanh toán tiền mặt (kiểm thử). Hệ thống sẽ cập nhật kết quả sau vài giây.')
       }
     } catch (e) {
       setError(paymentErrorText(e))
@@ -249,24 +249,31 @@ export function BookingPaymentPanel({
         <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-semibold text-blue-950">Thanh toán tiền cọc ứng trước (40%)</h3>
+              <h3 className="font-semibold text-blue-950">Thanh toán ứng trước (40%)</h3>
               <p className="text-sm text-blue-900">
-                Số tiền cần thanh toán: <strong>{formatMoney(currentSummary.advancePaymentAmount)}</strong> qua cổng VNPAY.
+                Số tiền cần thanh toán: <strong>{formatMoney(currentSummary.advancePaymentAmount)}</strong> qua cổng thanh toán trực tuyến.
               </p>
             </div>
             <button type="button" className={button} disabled={busy} onClick={() => void handlePayAdvance()}>
-              {busy ? 'Đang chuyển sang VNPAY…' : 'Thanh toán ứng trước qua VNPAY'}
+              {busy ? 'Đang mở cổng thanh toán…' : 'Thanh toán ứng trước trực tuyến'}
             </button>
           </div>
         </div>
       )}
 
+      {isRenter && !canPayRemaining && currentSummary.paymentStatus === 'ADVANCE_PAID' && currentSummary.appliedRemainingAmount < currentSummary.remainingRentalFee && (
+        <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">
+          <h3 className="font-semibold">Thanh toán phần còn lại (60%)</h3>
+          <p>Còn phải thanh toán: <strong>{formatMoney(currentSummary.remainingRentalFee - currentSummary.appliedRemainingAmount)}</strong></p>
+          <p>Khoản này được thanh toán tại đây sau khi chuyến thuê hoàn thành và đủ điều kiện thanh toán.</p>
+        </div>
+      )}
       {/* Pay remaining (60%) */}
       {canPayRemaining && (
         <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
           <h3 className="font-semibold text-blue-950">Thanh toán phần còn lại (60%)</h3>
           <p className="text-sm text-blue-900">
-            Số tiền cần thanh toán: <strong>{formatMoney(currentSummary.remainingRentalFee)}</strong>
+            Số tiền cần thanh toán: <strong>{formatMoney(currentSummary.remainingRentalFee - currentSummary.appliedRemainingAmount)}</strong>
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-sm">
@@ -276,7 +283,7 @@ export function BookingPaymentPanel({
                 checked={remainingMethod === 'VNPAY'}
                 onChange={() => setRemainingMethod('VNPAY')}
               />
-              VNPAY
+              Thanh toán trực tuyến
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input
@@ -285,13 +292,14 @@ export function BookingPaymentPanel({
                 checked={remainingMethod === 'CASH_SIMULATED'}
                 onChange={() => setRemainingMethod('CASH_SIMULATED')}
               />
-              Tiền mặt (mô phỏng)
+              Tiền mặt
             </label>
+            {remainingMethod === 'CASH_SIMULATED' && <p className="w-full text-xs text-blue-900">Chế độ mô phỏng: hệ thống ghi nhận giao dịch, không xác nhận đã giao nhận tiền thật.</p>}
             <button type="button" className={button} disabled={busy} onClick={() => void handlePayRemaining()}>
               {busy
                 ? 'Đang tạo phiên…'
                 : remainingMethod === 'VNPAY'
-                  ? 'Thanh toán qua VNPAY'
+                  ? 'Thanh toán trực tuyến'
                   : 'Xác nhận thanh toán tiền mặt'}
             </button>
           </div>
@@ -302,7 +310,7 @@ export function BookingPaymentPanel({
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
           <p className="font-semibold">
             Phiên thanh toán gần nhất: {paymentKindText[activeSession.paymentKind]} ·{' '}
-            {paymentMethodText[activeSession.paymentMethod]}
+            {activeSession.paymentMethod === 'VNPAY' ? (activeSession.isSimulated ? 'QR nội bộ (kiểm thử)' : 'VNPAY') : paymentMethodText[activeSession.paymentMethod]}
           </p>
           <p>
             Trạng thái: {sessionStatusText[activeSession.sessionStatus] ?? activeSession.sessionStatus} · Số tiền:{' '}
@@ -323,7 +331,7 @@ export function BookingPaymentPanel({
               <div key={tx.transactionId} className="rounded-lg border border-slate-200 p-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold">
-                    {paymentKindText[tx.paymentKind]} · {paymentMethodText[tx.paymentMethod]}
+                    {paymentKindText[tx.paymentKind]} · {tx.paymentMethod === 'VNPAY' ? (tx.isSimulated ? 'QR nội bộ (kiểm thử)' : 'VNPAY') : paymentMethodText[tx.paymentMethod]}
                   </span>
                   <span className="font-semibold">{formatMoney(tx.amount)}</span>
                 </div>

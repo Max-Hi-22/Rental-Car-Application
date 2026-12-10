@@ -38,9 +38,40 @@ public static class VehiclePolicy
     public static bool DocumentsValid(bool inspectionRequired, IEnumerable<VehicleDocument> docs, DateTimeOffset until, bool requireApproved = true)
     {
         var date = LocalDate(until);
-        return RequiredDocuments(inspectionRequired).All(type => docs.Any(d => d.IsCurrent && d.DocumentType == type &&
-            (d.DocumentStatus == DocumentStatus.Approved || (!requireApproved && d.DocumentStatus == DocumentStatus.Pending)) &&
-            (type == VehicleDocumentType.Registration ? d.ExpiresOn == null || d.ExpiresOn >= date : d.ExpiresOn >= date)));
+        return RequiredDocuments(inspectionRequired).All(type => docs.Any(d => IsValidDocument(d, type, date, requireApproved)));
+    }
+    private static bool IsValidDocument(VehicleDocument d, VehicleDocumentType type, DateOnly date, bool requireApproved) =>
+        d.IsCurrent && d.DocumentType == type &&
+        (d.DocumentStatus == DocumentStatus.Approved || (!requireApproved && d.DocumentStatus == DocumentStatus.Pending)) &&
+        (type == VehicleDocumentType.Registration ? d.ExpiresOn == null || d.ExpiresOn >= date : d.ExpiresOn >= date);
+
+    // The checklist and the authoritative submission/approval gate share exactly the same rules.
+    public static string[] ReviewIssues(int imageCount, int primaryCount, bool inspectionRequired,
+        IEnumerable<VehicleDocument> documents, DateTimeOffset now, bool requireApproved)
+    {
+        var issues = new List<string>();
+        if (imageCount is < 3 or > 10) issues.Add("IMAGE_COUNT");
+        if (primaryCount != 1) issues.Add("PRIMARY_IMAGE");
+        var current = documents.Where(d => d.IsCurrent).ToArray();
+        var date = LocalDate(now);
+        foreach (var type in RequiredDocuments(inspectionRequired))
+        {
+            if (current.Any(d => IsValidDocument(d, type, date, requireApproved))) continue;
+            var code = type switch
+            {
+                VehicleDocumentType.Registration => "REGISTRATION",
+                VehicleDocumentType.Inspection => "INSPECTION",
+                VehicleDocumentType.CompulsoryInsurance => "COMPULSORY_INSURANCE",
+                _ => throw new ArgumentOutOfRangeException(nameof(type))
+            };
+            var candidates = current.Where(d => d.DocumentType == type).ToArray();
+            if (candidates.Length == 0) issues.Add(code + "_MISSING");
+            else if (candidates.All(d => d.DocumentStatus == DocumentStatus.Expired)) issues.Add(code + "_EXPIRY");
+            else if (candidates.All(d => !(d.DocumentStatus == DocumentStatus.Approved || (!requireApproved && d.DocumentStatus == DocumentStatus.Pending))))
+                issues.Add(code + "_STATUS");
+            else issues.Add(code + "_EXPIRY");
+        }
+        return issues.ToArray();
     }
     public static bool ListingEligible(VehicleListing v, bool existingConfirmed) => v.ApprovalStatus == ApprovalStatus.Approved &&
         (v.ListingStatus == ListingStatus.Active || existingConfirmed && v.ListingStatus == ListingStatus.Hidden);

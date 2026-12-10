@@ -151,6 +151,9 @@ public sealed class BookingReadService(AppDbContext db, IServiceProvider service
         var reviewEligible = ReviewPolicy.Eligible(b.BookingStatus, blocking);
         if (isRenter)
         {
+            if (!admin && services.GetService<BookingTripSimulation>() is { } simulation &&
+                await simulation.AvailableActionAsync(b, actorId, blocking, ct) is { } demoAction)
+                actions.Add(demoAction);
             if (review is null && reviewEligible) actions.Add("SUBMIT_REVIEW");
             if (review is { DeletedAt: null })
             {

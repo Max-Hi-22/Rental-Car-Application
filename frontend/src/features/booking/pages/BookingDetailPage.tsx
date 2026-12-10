@@ -288,7 +288,7 @@ function DetailContent({
 
         {b.paymentSummary.isSimulated && (
           <p className="text-amber-800">
-            Thanh toán mô phỏng.
+            Chế độ kiểm thử · Không phát sinh tiền thật.
           </p>
         )}
 
@@ -308,6 +308,30 @@ function DetailContent({
         </h2>
 
         <ErrorNotice error={error} />
+
+        {renter && (b.allowedActions.includes('DEMO_START_TRIP') ||
+          b.allowedActions.includes('DEMO_COMPLETE_TRIP')) && (
+          <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <h3 className="font-semibold text-amber-900">Công cụ kiểm thử chuyến thuê</h3>
+            <p className="text-sm text-amber-900">
+              Chỉ dành cho dữ liệu kiểm thử. Lịch đặt xe và khoảng đệm 120 phút không thay đổi.
+            </p>
+            {b.allowedActions.includes('DEMO_START_TRIP') && (
+              <button className={button} disabled={busy} onClick={async () => {
+                if (await confirm('Mô phỏng đến giờ nhận xe và bắt đầu chuyến thuê?')) {
+                  void run(() => bookingApi.simulateTrip(b.bookingId, true))
+                }
+              }}>Bắt đầu chuyến thuê (mô phỏng)</button>
+            )}
+            {b.allowedActions.includes('DEMO_COMPLETE_TRIP') && (
+              <button className={button} disabled={busy} onClick={async () => {
+                if (await confirm('Mô phỏng kết thúc chuyến thuê để mở thanh toán phần còn lại?')) {
+                  void run(() => bookingApi.simulateTrip(b.bookingId, false))
+                }
+              }}>Hoàn thành chuyến thuê (mô phỏng)</button>
+            )}
+          </div>
+        )}
 
         {/* Accept booking */}
         {owner && b.allowedActions.includes('ACCEPT') && (
@@ -500,7 +524,7 @@ function DetailContent({
 
               <p className="text-sm text-slate-600">
                 {h.transitionSource}{' '}
-                {h.reasonCode ?? ''}
+                {h.reasonCode === 'DEMO_SCHEDULED_START' ? 'Bắt đầu chuyến thuê (mô phỏng)' : h.reasonCode === 'DEMO_SCHEDULED_END' ? 'Hoàn thành chuyến thuê (mô phỏng)' : h.reasonCode ?? ''}
               </p>
             </li>
           ))}

@@ -224,6 +224,18 @@ public sealed class PaymentBookingService(
             }
 
             var amounts = CancellationSettlementCalculator.Calculate(eligible, instruction.FeeRateBps);
+            // No external payment can arrive for an unconfirmed local QR session. Close it under the
+            // same lock before evaluating cancellation obligations. Real VNPAY sessions are untouched.
+            var localOpen = await db.Set<PaymentSession>().Where(s =>
+                s.BookingId == instruction.BookingId && s.MerchantReference.StartsWith(LocalPaymentSimulation.Prefix)
+                && (s.SessionStatus == PaymentSessionStatus.Pending || s.SessionStatus == PaymentSessionStatus.Unknown
+                    || s.SessionStatus == PaymentSessionStatus.Closed)).ToListAsync(token);
+            foreach (var local in localOpen)
+            {
+                local.SessionStatus = PaymentSessionStatus.Expired;
+                local.ClosedAt = now;
+            }
+            if (localOpen.Count != 0) await db.SaveChangesAsync(token);
             var pending = await HasUnresolvedAsync(instruction.BookingId, null, token);
 
             var settlement = new CancellationSettlement

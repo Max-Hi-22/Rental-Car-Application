@@ -31,7 +31,7 @@ public sealed class PaymentRemainingService(
             throw new PaymentException("VALIDATION_ERROR", 400);
 
         var returnUrl = options.Value.ReturnUrl;
-        if (method == PaymentMethod.Vnpay && string.IsNullOrWhiteSpace(returnUrl))
+        if (method == PaymentMethod.Vnpay && !options.Value.EnableLocalSimulation && string.IsNullOrWhiteSpace(returnUrl))
             throw new PaymentException("PROVIDER_NOT_CONFIGURED", 503);
 
         // Authorize before any gateway reconciliation or other side effects.
@@ -40,6 +40,19 @@ public sealed class PaymentRemainingService(
             throw new PaymentException("RESOURCE_NOT_FOUND", 404);
         if (!initialEligibility.IsEligible || initialEligibility.HasBlockingException)
             throw new PaymentException(initialEligibility.ReasonCode ?? "PAYMENT_NOT_ELIGIBLE", 409);
+
+        if (method == PaymentMethod.Vnpay && options.Value.EnableLocalSimulation)
+        {
+            var live = await (from s in db.Set<PaymentSession>().AsNoTracking()
+                join p in db.Set<PaymentRecord>().AsNoTracking() on s.PaymentId equals p.Id
+                where s.BookingId == bookingId && p.PaymentKind == PaymentKind.Remaining
+                    && s.MerchantReference.StartsWith(LocalPaymentSimulation.Prefix)
+                    && s.SessionStatus == PaymentSessionStatus.Pending && s.ExpiresAt > clock.UtcNow
+                select s).SingleOrDefaultAsync(cancellationToken);
+            if (live is not null)
+                return new PaymentSessionDto(live.Id, bookingId, PaymentKind.Remaining, live.PaymentMethod,
+                    live.SessionStatus, live.ExpectedAmount, live.ExpiresAt, LocalPaymentSimulation.CheckoutUrl(live.Id), null, true);
+        }
 
         // Settle any abandoned gateway session first, so the customer can switch method.
         var reconciliation = await gatewayResults.ReconcileAsync(bookingId, PaymentKind.Remaining, cancellationToken);
@@ -81,7 +94,7 @@ public sealed class PaymentRemainingService(
                 PaymentId = payment.Id,
                 BookingId = bookingId,
                 PaymentMethod = method,
-                MerchantReference = id.ToString("N"),
+                MerchantReference = method == PaymentMethod.Vnpay && options.Value.EnableLocalSimulation ? LocalPaymentSimulation.Reference(id) : id.ToString("N"),
                 ExpectedAmount = payment.ExpectedAmount,
                 SessionStatus = PaymentSessionStatus.Pending,
                 ExpiresAt = now + SessionLifetime,
@@ -99,6 +112,11 @@ public sealed class PaymentRemainingService(
                 session.SessionStatus, session.ExpectedAmount, session.ExpiresAt,
                 null, session.CashDueAt, true);
         }
+
+        if (LocalPaymentSimulation.IsReference(session.MerchantReference))
+            return new PaymentSessionDto(session.Id, session.BookingId, PaymentKind.Remaining,
+                session.PaymentMethod, session.SessionStatus, session.ExpectedAmount, session.ExpiresAt,
+                LocalPaymentSimulation.CheckoutUrl(session.Id), null, true);
 
         // Step 2: call the gateway outside any transaction.
         try

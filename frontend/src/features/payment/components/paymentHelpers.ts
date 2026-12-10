@@ -35,8 +35,8 @@ export const paymentKindText: Record<PaymentKind, string> = {
 }
 
 export const paymentMethodText: Record<PaymentMethod, string> = {
-  VNPAY: 'VNPAY',
-  CASH_SIMULATED: 'Tiền mặt (mô phỏng)',
+  VNPAY: 'Thanh toán trực tuyến',
+  CASH_SIMULATED: 'Tiền mặt (kiểm thử)',
 }
 
 export const sessionStatusText: Record<PaymentSessionStatus, string> = {
@@ -72,13 +72,13 @@ export const refundStatusText: Record<RefundStatus, string> = {
 
 export const refundMethodText: Record<RefundMethod, string> = {
   VNPAY: 'Hoàn qua VNPAY',
-  CASH_SIMULATED: 'Hoàn tiền mặt (mô phỏng)',
+  CASH_SIMULATED: 'Hoàn tiền (kiểm thử)',
 }
 
 export const settlementStatusText: Record<SettlementStatus, string> = {
   PENDING: 'Chờ quyết toán',
-  SETTLED_SIMULATED: 'Đã quyết toán (mô phỏng)',
-  REVERSED_SIMULATED: 'Đã đảo bút toán (mô phỏng)',
+  SETTLED_SIMULATED: 'Đã quyết toán (kiểm thử)',
+  REVERSED_SIMULATED: 'Đã đảo bút toán (kiểm thử)',
 }
 
 const paymentErrorMessages: Record<string, string> = {

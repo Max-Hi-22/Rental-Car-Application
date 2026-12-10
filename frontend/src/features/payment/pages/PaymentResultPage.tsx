@@ -81,6 +81,9 @@ export function PaymentResultPage() {
   }
 
   const isSuccess = session?.sessionStatus === 'SUCCEEDED'
+  const isApplied = session && summary && (session.paymentKind === 'ADVANCE'
+    ? summary.appliedAdvanceAmount >= session.amount
+    : summary.appliedRemainingAmount >= session.amount)
   const isFailed = session?.sessionStatus === 'FAILED' || session?.sessionStatus === 'EXPIRED'
 
   return (
@@ -102,12 +105,14 @@ export function PaymentResultPage() {
                     : 'border-amber-200 bg-amber-50 text-amber-900'
               }`}
             >
+              {session.isSimulated && <p className="text-sm font-semibold">Chế độ kiểm thử · Không phát sinh tiền thật</p>}
               <p className="text-lg font-bold">
-                {sessionStatusText[session.sessionStatus] ?? session.sessionStatus}
+                {session.isSimulated && isSuccess && !isApplied ? 'Đã ghi nhận giao dịch' : sessionStatusText[session.sessionStatus] ?? session.sessionStatus}
               </p>
+              {session.isSimulated && isSuccess && !isApplied && <p className="text-sm">Khoản tiền chưa được ghi nhận vào chuyến thuê. Kiểm tra trạng thái bên dưới hoặc làm mới.</p>}
               <p className="text-sm">
                 Khoản thanh toán: {paymentKindText[session.paymentKind]} ·{' '}
-                {paymentMethodText[session.paymentMethod]}
+                {session.paymentMethod === 'VNPAY' ? (session.isSimulated ? 'QR nội bộ (kiểm thử)' : 'VNPAY') : paymentMethodText[session.paymentMethod]}
               </p>
             </div>
 
@@ -131,6 +136,7 @@ export function PaymentResultPage() {
             </dl>
 
             <div className="flex flex-wrap gap-3 pt-2">
+              {session.checkoutUrl && <Link className={button} to={session.checkoutUrl}>Tiếp tục thanh toán</Link>}
               <Link className={button} to={`/my-bookings/${session.bookingId}`}>
                 Xem chi tiết chuyến thuê
               </Link>

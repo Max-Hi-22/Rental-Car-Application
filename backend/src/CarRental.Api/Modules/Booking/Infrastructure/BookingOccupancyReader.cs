@@ -64,7 +64,7 @@ public sealed class BookingOccupancyReader(AppDbContext db, IServiceProvider ser
             throw new BookingRequestException("INVALID_RENTAL_PERIOD", 400);
         var intervals = await ReadAsync(vehicleId, startAt, BookingRules.BlockedUntil(endAt), excludeBookingId, cancellationToken);
         return intervals.Count == 0 ? new(true, null, null) :
-            new(false, "VEHICLE_UNAVAILABLE", intervals.Max(x => x.EndAt));
+            new(false, "VEHICLE_SCHEDULE_CONFLICT", intervals.Max(x => x.EndAt));
     }
 
     public async Task<IReadOnlyList<OccupancyIntervalDto>> GetBlockingIntervalsAsync(Guid vehicleId,
