@@ -14,7 +14,7 @@ export class ApiClientError extends Error {
     traceId?: string,
     endpoint = '',
   ) {
-    super(apiErrorMessage(status, errors, endpoint))
+    super(status >= 200 && status < 300 && !errors.length ? 'Phản hồi từ máy chủ không hợp lệ. Vui lòng thử lại.' : apiErrorMessage(status, errors, endpoint))
 
     this.name = 'ApiClientError'
     this.status = status

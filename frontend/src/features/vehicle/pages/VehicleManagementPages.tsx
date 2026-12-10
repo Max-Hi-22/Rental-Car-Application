@@ -572,7 +572,7 @@ function ManagementContent({
         {editable && ['DRAFT', 'REJECTED'].includes(v.approvalStatus) && (
           <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
             <h3 className="font-semibold">Điều kiện gửi duyệt</h3>
-            {!submissionIssues ? <p className="text-sm text-amber-800">Chưa tải được checklist hồ sơ. Vui lòng khởi động lại Backend phiên bản mới và tải lại trang.</p> : submissionIssues.length === 0 ? (
+            {!submissionIssues ? <p className="text-sm text-amber-800">Chưa tải được yêu cầu hồ sơ. Vui lòng tải lại trang.</p> : submissionIssues.length === 0 ? (
               <p className="text-sm font-medium text-green-700">✓ Hồ sơ đủ điều kiện gửi duyệt.</p>
             ) : (
               <><p className="text-sm text-amber-800">Vui lòng bổ sung các mục sau trước khi gửi duyệt:</p>

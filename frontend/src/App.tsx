@@ -13,7 +13,7 @@ import { promotionDefinitionRoutes } from './features/promotion/definition/Promo
 import { vehicleRoutes } from './features/vehicle/VehicleRoutes'
 import { HomePage } from './features/vehicle/pages/HomePage'
 
-import { PendingFeaturePage } from './shared/components/PendingFeaturePage'
+import { AccessStatePage } from './shared/components/AccessStatePage'
 
 import { statisticsRoutes } from './features/statistics/StatisticsRoutes'
 
@@ -35,7 +35,7 @@ function App() {
             <Route
               path="*"
               element={
-                <PendingFeaturePage title="Không tìm thấy trang" />
+                <AccessStatePage />
               }
             />
           </Route>
