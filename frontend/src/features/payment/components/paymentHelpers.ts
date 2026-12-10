@@ -81,26 +81,9 @@ export const settlementStatusText: Record<SettlementStatus, string> = {
   REVERSED_SIMULATED: 'Đã đảo bút toán (kiểm thử)',
 }
 
-const paymentErrorMessages: Record<string, string> = {
-  PROVIDER_NOT_CONFIGURED: 'Cổng thanh toán VNPAY chưa được cấu hình trên máy chủ.',
-  HOLD_EXPIRED: 'Thời gian giữ xe không còn đủ 15 phút để tạo phiên thanh toán mới.',
-  PAYMENT_ALREADY_APPLIED: 'Khoản thanh toán này đã được ghi nhận trước đó.',
-  PAYMENT_SESSION_ACTIVE: 'Đang có một phiên thanh toán hoạt động. Vui lòng hoàn tất hoặc chờ phiên hết hạn.',
-  PAYMENT_RECONCILIATION_PENDING: 'Có phiên thanh toán trước đó đang chờ đối soát với cổng thanh toán.',
-  ANOTHER_TRIP_IN_PROGRESS: 'Xe vẫn đang được thuê ở chuyến khác. Chưa thể thanh toán phần còn lại.',
-  PAYMENT_NOT_ELIGIBLE: 'Chuyến thuê hiện không đủ điều kiện thực hiện khoản thanh toán này.',
-  REFUND_RETRY_NOT_SAFE: 'Chỉ có thể gửi lại yêu cầu hoàn tiền khi giao dịch hoàn trước đó đã thất bại hoàn toàn.',
-  GATEWAY_UNAVAILABLE: 'Không thể kết nối tới cổng thanh toán VNPAY. Vui lòng thử lại sau.',
-}
-
 export function paymentErrorText(error: unknown): string {
   if (error instanceof ApiClientError) {
-    if (error.status === 401) return 'Vui lòng đăng nhập lại.'
-    if (error.status === 403) return 'Tài khoản không có quyền thực hiện thao tác này.'
-    const mapped = error.errors.map((e) => paymentErrorMessages[e.code] ?? e.message).filter(Boolean)
-    return [mapped.length ? mapped.join(' · ') : error.message, error.traceId ? `Mã tra cứu: ${error.traceId}` : '']
-      .filter(Boolean)
-      .join(' · ')
+    return error.message
   }
   return error instanceof Error ? error.message : 'Không thể kết nối máy chủ.'
 }

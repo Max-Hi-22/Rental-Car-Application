@@ -1,4 +1,4 @@
-
+import { apiErrorMessage } from './errorMessages'
 import type { ApiError, ApiResponse } from '../types/api'
 import { accessToken, clearSession } from './sessionStore'
 
@@ -8,12 +8,13 @@ export class ApiClientError extends Error {
   public readonly traceId: string | undefined
 
   constructor(
-    message: string,
+    _message: string,
     status: number,
     errors: ApiError[] = [],
     traceId?: string,
+    endpoint = '',
   ) {
-    super(message)
+    super(status >= 200 && status < 300 && !errors.length ? 'Phản hồi từ máy chủ không hợp lệ. Vui lòng thử lại.' : apiErrorMessage(status, errors, endpoint))
 
     this.name = 'ApiClientError'
     this.status = status
@@ -39,11 +40,20 @@ export async function apiRequest<T>(
     headers.set('Content-Type', 'application/json')
   }
 
-  const response = await fetch(`/api/v1${endpoint}`, {
-    ...options,
-    credentials: 'same-origin',
-    headers,
-  })
+  let response: Response
+  try {
+    response = await fetch(`/api/v1${endpoint}`, {
+      ...options,
+      credentials: 'same-origin',
+      headers,
+    })
+  } catch (error) {
+    if (options.signal?.aborted) throw error
+    throw new Error(
+      'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.',
+      { cause: error },
+    )
+  }
 
   if (response.status === 401 && token) clearSession(token)
 
@@ -60,10 +70,11 @@ export async function apiRequest<T>(
 
   if (!response.ok || result.success !== true) {
     throw new ApiClientError(
-      result.message || 'Yêu cầu thất bại.',
+      result.message,
       response.status,
       result.errors ?? [],
       result.traceId,
+      endpoint,
     )
   }
 

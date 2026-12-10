@@ -41,6 +41,19 @@ function queryString(values: Record<string, string | number | undefined>): strin
   return text ? `?${text}` : ''
 }
 
+// MVC query binding uses CLR enum names, not JSON wire names.
+const queryEnumNames: Record<string, string> = {
+  VERIFIED_SUCCESS: 'VerifiedSuccess', FAILED: 'Failed', UNKNOWN: 'Unknown',
+  LATE_SUCCESS: 'LateSuccess', DUPLICATE_SUCCESS: 'DuplicateSuccess',
+  VNPAY: 'Vnpay', CASH_SIMULATED: 'CashSimulated', PENDING: 'Pending',
+  SUCCEEDED: 'Succeeded', SETTLED_SIMULATED: 'SettledSimulated',
+  REVERSED_SIMULATED: 'ReversedSimulated', ADVANCE: 'Advance', REMAINING: 'Remaining',
+}
+
+function queryEnum(value?: string): string | undefined {
+  return value ? queryEnumNames[value] ?? value : undefined
+}
+
 const bookingPath = (bookingId: string) => `/bookings/${encodeURIComponent(bookingId)}`
 
 export const paymentApi = {
@@ -92,8 +105,8 @@ export const paymentApi = {
   ) =>
     readData<PagedDto<PaymentTransactionDto>>(
       `/payments/my-transactions${queryString({
-        status: filters.status,
-        method: filters.method,
+        status: queryEnum(filters.status),
+        method: queryEnum(filters.method),
         fromDate: filters.fromDate,
         toDate: filters.toDate,
         page: filters.page ?? 1,
@@ -113,7 +126,7 @@ export const paymentApi = {
   ) =>
     readData<PagedDto<OwnerSettlementDto>>(
       `/owner/settlements${queryString({
-        status: filters.status,
+        status: queryEnum(filters.status),
         fromDate: filters.fromDate,
         toDate: filters.toDate,
         page: filters.page ?? 1,
@@ -136,8 +149,8 @@ export const paymentApi = {
     readData<PagedDto<PaymentTransactionDto>>(
       `/admin/payment-transactions${queryString({
         bookingId: filters.bookingId,
-        status: filters.status,
-        method: filters.method,
+        status: queryEnum(filters.status),
+        method: queryEnum(filters.method),
         fromDate: filters.fromDate,
         toDate: filters.toDate,
         page: filters.page ?? 1,
@@ -160,8 +173,8 @@ export const paymentApi = {
     readData<PagedDto<RefundDto>>(
       `/admin/refunds${queryString({
         bookingId: filters.bookingId,
-        status: filters.status,
-        method: filters.method,
+        status: queryEnum(filters.status),
+        method: queryEnum(filters.method),
         fromDate: filters.fromDate,
         toDate: filters.toDate,
         page: filters.page ?? 1,
@@ -173,7 +186,7 @@ export const paymentApi = {
   adminReconcileBooking: (bookingId: string, kind?: PaymentKind | '') =>
     readData<ReconciliationResultDto>(
       `/admin/bookings/${encodeURIComponent(bookingId)}/reconcile-payment${queryString({
-        kind: kind || undefined,
+        kind: queryEnum(kind),
       })}`,
       { method: 'POST' },
     ),

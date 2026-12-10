@@ -1,3 +1,4 @@
+import { CarFront, SlidersHorizontal, RotateCcw, MapPin, Images, FileCheck, ArrowRight } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -12,9 +13,10 @@ import type { OwnerVehicleDto, VehicleView } from '../vehicleApi'
 import { useConfirmDialog } from '../../../shared/components/useConfirmDialog'
 import { getProvinceName, provinces } from '../../../shared/utils/provinces'
 import { vehicleLabel, submissionIssueLabel } from '../vehicleManagementLabels'
-import { SearchDateOnly, SearchDateTime } from '../components/VehicleSearchControls'
+import { SearchChoice, SearchDateOnly, SearchDateTime } from '../components/VehicleSearchControls'
 import { vietnamNow, calendarValue, shiftMinutes } from '../vehicleSearchCalendar'
 import './vehicleSearch.css'
+import './vehicleManagement.css'
 
 const emptyVehicle: VehicleUpsertRequest = {
   licensePlate: '',
@@ -155,8 +157,8 @@ export function VehicleManagementList({
   const state = useLoad(load)
 
   return (
-    <main className="mx-auto max-w-6xl space-y-4 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <main className="mx-auto max-w-6xl space-y-4 p-5 mr-vm-page mr-vm-list">
+      <div className="mr-vm-heading flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold">
           {view === 'owner' ? 'Xe của tôi' : 'Quản lý phương tiện'}
         </h1>
@@ -169,7 +171,7 @@ export function VehicleManagementList({
       </div>
 
       <form
-        className={panel}
+        className={`${panel} mr-vm-list-filter`}
         onSubmit={e => {
           e.preventDefault()
 
@@ -185,35 +187,23 @@ export function VehicleManagementList({
           setPage(1)
         }}
       >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mr-vm-filter-fields">
           <label>
             Từ khóa
-            <input
+            <input placeholder="Tên xe, biển số…"
               className={field}
               value={q}
               onChange={e => setQ(e.target.value)}
             />
           </label>
 
-          <SelectField
-            label="Duyệt hồ sơ"
-            value={approval}
-            values={ApprovalStatusValues}
-            change={setApproval}
-            all
-          />
+          <SearchChoice variant="field" label="Duyệt hồ sơ" value={approval} choices={[{value:"",label:"Tất cả"}, ...ApprovalStatusValues.map(value=>({value,label:vehicleLabel(value)}))]} onChange={setApproval}/>
 
-          <SelectField
-            label="Hiển thị"
-            value={listing}
-            values={ListingStatusValues}
-            change={setListing}
-            all
-          />
+          <SearchChoice variant="field" label="Hiển thị" value={listing} choices={[{value:"",label:"Tất cả"}, ...ListingStatusValues.map(value=>({value,label:vehicleLabel(value)}))]} onChange={setListing}/>
 
           {view === 'admin' && (
             <label>
-              ID Owner
+              Mã chủ xe
               <input
                 className={field}
                 value={ownerId}
@@ -221,9 +211,8 @@ export function VehicleManagementList({
               />
             </label>
           )}
+          <div className="mr-vm-filter-actions"><button className={button}><SlidersHorizontal size={15}/> Lọc</button><button type="button" className={secondary} onClick={()=>{setQ('');setApproval('');setListing('');setOwnerId('');setQuery('');setPage(1)}}><RotateCcw size={15}/> Đặt lại</button></div>
         </div>
-
-        <button className={button}>Lọc</button>
       </form>
 
       <ErrorNotice error={state.error} />
@@ -232,38 +221,18 @@ export function VehicleManagementList({
 
       {state.data && (
         <>
-          <div className="grid gap-4 md:grid-cols-2">
+          <p className="mr-vm-count">{state.data.totalItems} phương tiện</p>
+          <div className="mr-vm-results grid gap-4 md:grid-cols-2">
             {state.data.items.map(v => (
-              <article className={panel} key={v.vehicleId}>
-                <div className="flex flex-wrap justify-between gap-2">
-                  <h2 className="text-xl font-bold">
-                    {v.information.brand} {v.information.model}
-                  </h2>
-
-                  <span className="rounded bg-slate-100 px-2 py-1 text-xs">
-                    {vehicleLabel(v.approvalStatus)} · {vehicleLabel(v.listingStatus)}
-                  </span>
+              <article className={`${panel} mr-vm-vehicle`} key={v.vehicleId}>
+                <div className="mr-vm-card-head">
+                  <div className="mr-vm-car-icon"><CarFront size={25}/></div>
+                  <div className="mr-vm-car-name"><h2>{v.information.brand} {v.information.model}</h2><p>{v.information.licensePlate}</p></div>
+                  <div className="mr-vm-badges"><span data-status={v.approvalStatus}>{vehicleLabel(v.approvalStatus)}</span><span data-status={v.listingStatus}>{vehicleLabel(v.listingStatus)}</span></div>
                 </div>
-
-                <p>
-                  {v.information.licensePlate} · {v.information.districtName}
-                </p>
-
-                <p>
-                  {formatMoney(v.information.hourlyRate)}/giờ ·{' '}
-                  {formatMoney(v.information.dailyRate)}/ngày
-                </p>
-
-                <p>
-                  {v.images.length} ảnh · {v.documents.length} phiên bản giấy tờ
-                </p>
-
-                <Link
-                  className={secondary}
-                  to={`/${view}/vehicles/${v.vehicleId}`}
-                >
-                  Chi tiết
-                </Link>
+                <p className="mr-vm-meta"><MapPin size={15}/>{v.information.districtName} · {getProvinceName(v.information.provinceCode)}</p>
+                <div className="mr-vm-price"><div><span>Giá theo ngày</span><strong>{formatMoney(v.information.dailyRate)}</strong></div><div><span>Giá theo giờ</span><strong>{formatMoney(v.information.hourlyRate)}</strong></div></div>
+                <div className="mr-vm-card-foot"><div className="mr-vm-meta"><Images size={15}/>{v.images.length} ảnh <FileCheck size={15}/>{v.documents.length} hồ sơ</div><Link className={secondary} to={`/${view}/vehicles/${v.vehicleId}`}>Chi tiết <ArrowRight size={14}/></Link></div>
               </article>
             ))}
           </div>
@@ -297,7 +266,7 @@ export function VehicleFormPage() {
   const state = useLoad(load)
 
   return (
-    <main className="mx-auto max-w-4xl space-y-4 p-5">
+    <main className="mx-auto max-w-4xl space-y-4 p-5 mr-vm-page mr-vm-form">
       <Link
         className="text-blue-700 underline"
         to="/owner/vehicles"
@@ -488,7 +457,7 @@ export function VehicleManagementDetail({
   const state = useLoad(load, revision)
 
   return (
-    <main className="mx-auto max-w-5xl space-y-4 p-5">
+    <main className="mx-auto max-w-5xl space-y-4 p-5 mr-vm-page mr-vm-detail">
       <Link
         className="text-blue-700 underline"
         to={`/${view}/vehicles`}
@@ -550,7 +519,7 @@ function ManagementContent({
       })) return
     } else {
       const messages: Record<string, string> = { hide: 'Ẩn xe khỏi danh sách tìm kiếm?', restore: 'Hiển thị lại xe?', delete: 'Xóa xe khỏi danh sách quản lý?', reinstate: 'Gỡ đình chỉ xe?', suspend: 'Đình chỉ xe?' }
-      if (!await confirm(messages[name] ?? 'Xác nhận thao tác?')) return
+      if (!await confirm(messages[name] ?? 'Bạn có muốn tiếp tục?')) return
     }
     void action.run(() => vehicleApi.action(view, v.vehicleId, name, body))
   }
@@ -603,7 +572,7 @@ function ManagementContent({
         {editable && ['DRAFT', 'REJECTED'].includes(v.approvalStatus) && (
           <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
             <h3 className="font-semibold">Điều kiện gửi duyệt</h3>
-            {!submissionIssues ? <p className="text-sm text-amber-800">Chưa tải được checklist hồ sơ. Vui lòng khởi động lại Backend phiên bản mới và tải lại trang.</p> : submissionIssues.length === 0 ? (
+            {!submissionIssues ? <p className="text-sm text-amber-800">Chưa tải được yêu cầu hồ sơ. Vui lòng tải lại trang.</p> : submissionIssues.length === 0 ? (
               <p className="text-sm font-medium text-green-700">✓ Hồ sơ đủ điều kiện gửi duyệt.</p>
             ) : (
               <><p className="text-sm text-amber-800">Vui lòng bổ sung các mục sau trước khi gửi duyệt:</p>

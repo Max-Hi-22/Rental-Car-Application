@@ -1,32 +1,182 @@
+
 import { Link } from 'react-router-dom'
+import {
+  ArrowRight,
+  BatteryCharging,
+  CalendarDays,
+  Car,
+  CarFront,
+  CircleParking,
+  Compass,
+  Fuel,
+  Gauge,
+  KeyRound,
+  Map,
+  MapPin,
+  Navigation,
+  Route,
+  Search,
+  ShieldCheck,
+  Signpost,
+  TrafficCone,
+  Wrench,
+} from 'lucide-react'
+
+import heroCar from '../../../assets/hero-car.png'
+import heroBackground from '../../../assets/hero-background.png'
+import './homePage.css'
+
+const rentalSteps = [
+  {
+    number: '01',
+    title: 'Chọn xe',
+    description: 'Tìm xe phù hợp với địa điểm và lịch thuê.',
+    icon: CarFront,
+  },
+  {
+    number: '02',
+    title: 'Gửi yêu cầu',
+    description: 'Xác minh tài khoản, nhận báo giá và chờ chủ xe chấp nhận.',
+    icon: CalendarDays,
+  },
+  {
+    number: '03',
+    title: 'Bắt đầu chuyến đi',
+    description: 'Thanh toán trước 40%, chuẩn bị tài sản bảo đảm và nhận xe theo lịch.',
+    icon: KeyRound,
+  },
+]
+
+// Floating automotive icons
+const floatingIcons = [
+  CarFront,
+  KeyRound,
+  Gauge,
+  Fuel,
+  Car,
+  MapPin,
+  Navigation,
+  Route,
+  CircleParking,
+  Compass,
+  BatteryCharging,
+  CarFront,
+  ShieldCheck,
+  Wrench,
+  Map,
+  Signpost,
+  TrafficCone,
+  KeyRound,
+  Car,
+  Gauge,
+  Fuel,
+  Navigation,
+  CarFront,
+  Compass,
+]
+
+function FloatingIcons() {
+  return (
+    <div className="mr-floating-icons" aria-hidden="true">
+      {floatingIcons.map((Icon, index) => (
+        <span
+          key={index}
+          className={`mr-float-icon mr-float-${index + 1}`}
+        >
+          <Icon strokeWidth={1.4} />
+        </span>
+      ))}
+    </div>
+  )
+}
 
 export function HomePage() {
   return (
-    <main>
-      <section className="bg-slate-900 text-white">
-        <div className="mx-auto max-w-6xl px-5 py-20 sm:py-28">
-          <p className="mb-4 text-sm font-semibold tracking-widest text-blue-200 uppercase">Thuê xe tự lái</p>
-          <h1 className="max-w-3xl text-4xl leading-tight font-bold sm:text-6xl">Chủ động hành trình.<br />Chọn xe theo nhu cầu.</h1>
-          <p className="mt-5 max-w-xl text-lg text-slate-300">Tìm phương tiện, chọn thời gian thuê và gửi yêu cầu đến chủ xe ngay trên MRcar.</p>
-          <Link to="/vehicles" className="mt-8 inline-block rounded-lg bg-blue-600 px-6 py-3 font-semibold hover:bg-blue-500">Khám phá xe</Link>
+    <main className="mr-home">
+
+      {/* Hero banner */}
+      <section
+        className="mr-home-hero"
+        style={{
+          backgroundImage: `linear-gradient(110deg, rgba(239,249,252,.88), rgba(225,244,250,.45)), url("${heroBackground}")`,
+        }}
+      >
+        <FloatingIcons />
+
+        <div className="mr-hero-inner">
+          <div className="mr-hero-content">
+            <h1>
+              Thuê xe
+              <span>tự lái.</span>
+            </h1>
+
+            <p>
+              Tìm xe phù hợp với địa điểm,
+              thời gian và nhu cầu của bạn.
+            </p>
+
+            <Link
+              to="/vehicles"
+              className="mr-hero-button"
+            >
+              <Search size={19} />
+              Khám phá xe
+              <ArrowRight size={19} />
+            </Link>
+          </div>
+
+          <div className="mr-hero-visual">
+            <img
+              src={heroCar}
+              alt="Mercedes-Benz G-Class"
+              className="mr-hero-car"
+              fetchPriority="high"
+            />
+          </div>
         </div>
       </section>
-      <section className="mx-auto max-w-6xl px-5 py-12">
-        <h2 className="text-2xl font-bold">Thuê xe như thế nào?</h2>
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
-          {[
-            ['01', 'Chọn xe', 'Tìm xe phù hợp với địa điểm và lịch thuê.'],
-            ['02', 'Gửi yêu cầu', 'Xác minh tài khoản, nhận báo giá và chờ chủ xe chấp nhận.'],
-            ['03', 'Bắt đầu chuyến đi', 'Thanh toán trước 40%, chuẩn bị tài sản bảo đảm và nhận xe theo lịch.'],
-          ].map(([number, title, description]) => (
-            <article key={number} className="rounded-xl border border-slate-200 bg-white p-6">
-              <span className="text-sm font-semibold text-blue-700">{number}</span>
-              <h3 className="mt-3 font-bold">{title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600">{description}</p>
-            </article>
-          ))}
+
+      {/* Rental instructions */}
+      <section className="mr-rental-guide">
+        <div className="mr-section-heading">
+          <h2>Quy trình thuê xe</h2>
+
+          <Link
+            to="/vehicles"
+            className="mr-section-link"
+          >
+            Tìm xe
+            <ArrowRight size={18} />
+          </Link>
+        </div>
+
+        <div className="mr-step-grid">
+          {rentalSteps.map((step) => {
+            const Icon = step.icon
+
+            return (
+              <article
+                key={step.number}
+                className="mr-step-card"
+              >
+                <div className="mr-step-top">
+                  <div className="mr-step-icon">
+                    <Icon strokeWidth={1.7} />
+                  </div>
+
+                  <span className="mr-step-number">
+                    {step.number}
+                  </span>
+                </div>
+
+                <h3>{step.title}</h3>
+                <p>{step.description}</p>
+              </article>
+            )
+          })}
         </div>
       </section>
+
     </main>
   )
 }

@@ -5,6 +5,7 @@ import { bookingApi } from '../../booking/api/bookingApi'
 import { accountApi, markNotificationsRead, type NotificationItem } from '../api/accountApi'
 import { ErrorNotice, Loaded, Pager, Screen, useAction } from '../components/accountUi'
 import { useAuth } from '../components/useAuth'
+import './adminAccount.css'
 
 function CategoryIcon({ icon }: { icon: string }) {
   if (!['calendar', 'car', 'user'].includes(icon)) return <>{icon}</>
@@ -49,20 +50,20 @@ export function NotificationsPage({ embedded = false }: { embedded?: boolean } =
     if (target) navigate(target)
     else reload()
   }
-  const content = <div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2" aria-label="Lọc thông báo">
-      {[false, true].map(value => <button key={String(value)} type="button" aria-pressed={unreadOnly === value} className={`rounded-full px-4 py-2 text-sm font-semibold ${unreadOnly === value ? 'bg-blue-100 text-blue-800' : 'bg-white text-slate-600 border border-slate-200'}`} onClick={() => { setPage(1); setUnreadOnly(value) }}>{value ? 'Chưa đọc' : 'Tất cả'}</button>)}
+  const content = <div className="mr-notifications">
+    <div className="flex flex-wrap items-center justify-between gap-3"><div className="mr-notification-tabs" aria-label="Lọc thông báo">
+      {[false, true].map(value => <button key={String(value)} type="button" aria-pressed={unreadOnly === value} className={`mr-notification-tab ${unreadOnly === value ? 'is-active' : ''}`} onClick={() => { setPage(1); setUnreadOnly(value) }}>{value ? 'Chưa đọc' : 'Tất cả'}</button>)}
     </div></div>
-    <Loaded key={`${page}:${unreadOnly}`} load={load}>{(data, reload) => <section className="space-y-3">
+    <Loaded key={`${page}:${unreadOnly}`} load={load}>{(data, reload) => <section className="mr-notification-list">
       <ErrorNotice text={action.error}/>
-      <div className="flex items-center justify-between gap-3"><p className="text-sm text-slate-500">{data.totalItems} thông báo{unreadOnly ? ' chưa đọc' : ''}</p><button type="button" disabled={action.busy} className="rounded-lg px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50" onClick={() => void action.run(async () => { await markNotificationsRead(); if (unreadOnly && page !== 1) setPage(1); else reload() }, '')}>✓ Đánh dấu đã đọc tất cả</button></div>
-      {!data.items.length && <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500">{unreadOnly ? 'Bạn đã đọc hết thông báo.' : 'Chưa có thông báo.'}</div>}
-      {data.items.map(n => { const c = category(n); const entity = n.entityType?.toUpperCase(); const actionable = Boolean(n.entityId) && (entity === 'BOOKING' || entity === 'ACCOUNT' || (entity === 'VEHICLE' && session?.account.effectiveRoles.includes('VEHICLE_OWNER'))); return <article key={n.notificationId} className={`flex gap-4 rounded-2xl border p-4 shadow-sm ${n.readAt ? 'border-slate-200 bg-white' : 'border-blue-200 bg-blue-50/60'}`}>
-        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg font-bold ${c.color}`} aria-hidden="true"><CategoryIcon icon={c.icon}/></span>
+      <div className="mr-aa-heading"><p className="text-sm text-slate-500">{data.totalItems} thông báo{unreadOnly ? ' chưa đọc' : ''}</p><button type="button" disabled={action.busy} className="rounded-lg px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50" onClick={() => void action.run(async () => { await markNotificationsRead(); if (unreadOnly && page !== 1) setPage(1); else reload() }, '')}>Đọc tất cả</button></div>
+      {!data.items.length && <div className="mr-aa-empty">{unreadOnly ? 'Bạn đã đọc hết thông báo.' : 'Chưa có thông báo.'}</div>}
+      {data.items.map(n => { const c = category(n); const entity = n.entityType?.toUpperCase(); const actionable = Boolean(n.entityId) && (entity === 'BOOKING' || entity === 'ACCOUNT' || (entity === 'VEHICLE' && session?.account.effectiveRoles.includes('VEHICLE_OWNER'))); return <article key={n.notificationId} className={`mr-notification-item ${n.readAt ? '' : 'is-unread'}`}>
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-lg font-bold ${c.color}`} aria-hidden="true"><CategoryIcon icon={c.icon}/></span>
         <div className="min-w-0 flex-1"><button type="button" disabled={action.busy} className="block w-full text-left disabled:opacity-60" onClick={() => void action.run(() => open(n, reload), '')}>
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500"><span>{c.label}</span>{!n.readAt && <span className="h-2 w-2 rounded-full bg-blue-600"/>}{!n.readAt && <span className="text-blue-700">Chưa đọc</span>}</div>
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-500"><span>{c.label}</span>{!n.readAt && <span className="h-2 w-2 rounded-full bg-blue-600"/>}</div>
           <h2 className="mt-1 font-semibold text-slate-900">{n.title}</h2><p className="mt-1 break-words text-sm leading-relaxed text-slate-600">{n.message}</p>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><time dateTime={n.createdAt}>{formatDateTime(n.createdAt)}</time>{actionable && <span className="font-semibold text-blue-700">Xem chi tiết →</span>}</div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><time dateTime={n.createdAt}>{formatDateTime(n.createdAt)}</time>{actionable && <span className="font-semibold text-blue-700">Xem chi tiết</span>}</div>
         </button>{!n.readAt && <button type="button" disabled={action.busy} className="mt-2 text-xs font-medium text-slate-600 underline underline-offset-2 disabled:opacity-50" onClick={() => void action.run(async () => { await markNotificationsRead(n.notificationId); if (unreadOnly && data.items.length === 1 && page > 1) setPage(p => p - 1); else reload() }, '')}>Đánh dấu đã đọc</button>}</div>
       </article> })}
       {data.totalPages > 1 && <Pager page={page} total={data.totalPages} onChange={setPage}/>}

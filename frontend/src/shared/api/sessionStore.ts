@@ -1,3 +1,4 @@
+import { apiErrorMessage } from './errorMessages'
 import type { ApiResponse } from '../types/api'
 import type { AccountProfileDto, AuthSessionDto } from '../types/contracts'
 
@@ -28,8 +29,8 @@ async function raw<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   if (typeof options.body === 'string') headers.set('Content-Type', 'application/json')
   const response = await fetch(`/api/v1${endpoint}`, { ...options, credentials: 'same-origin', headers })
   let result: ApiResponse<T>
-  try { result = await response.json() } catch (cause) { throw new Error(`Yêu cầu thất bại (${response.status}).`, { cause }) }
-  if (!response.ok || !result.success) throw new Error(`${result.message || 'Yêu cầu thất bại.'} ${result.errors?.map(e => e.code).join(', ') || ''}`)
+  try { result = await response.json() } catch (cause) { throw new Error(apiErrorMessage(response.status, [], endpoint), { cause }) }
+  if (!response.ok || !result.success) throw new Error(apiErrorMessage(response.status, result.errors ?? [], endpoint))
   return result.data as T
 }
 async function csrf(token?: string) {

@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../../shared/api/errorMessages'
 import { apiRequest, ApiClientError } from '../../shared/api/apiClient'
 import type { PagedDto } from '../../shared/types/api'
 import type { VehicleSummaryDto, VehicleUpsertRequest, VehicleDocumentDto, UnavailablePeriodDto, ReviewDto, PromotionSummaryDto } from '../../shared/types/contracts'
@@ -24,7 +25,7 @@ export const vehicleApi = {
       return await vehicleRequest<{ brands: string[]; maxDailyRate: number; maxHourlyRate: number; provinceCodes: string[] }>('/vehicles/search-options', { signal })
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 404)
-        throw new Error('Không tìm thấy API hãng xe (HTTP 404). Hãy kiểm tra phiên bản Backend đang chạy.', { cause: error })
+        throw new Error('Chưa tải được danh sách hãng xe. Vui lòng thử lại sau.', { cause: error })
       throw error
     }
   },
@@ -33,7 +34,7 @@ export const vehicleApi = {
       return await vehicleRequest<PagedDto<VehicleSummaryDto>>(`/vehicles${query}`, { signal })
     } catch (error) {
       if (error instanceof ApiClientError && error.errors.some(item => item.code === 'INVALID_SORT'))
-        throw new Error(`Kiểu sắp xếp không được Backend chấp nhận (INVALID_SORT). Hãy kiểm tra phiên bản Backend và khởi động lại.${error.traceId ? ` Mã tra cứu: ${error.traceId}` : ''}`, { cause: error })
+        throw new Error('Kiểu sắp xếp này chưa được hỗ trợ. Vui lòng chọn cách sắp xếp khác.', { cause: error })
       throw error
     }
   },
@@ -52,7 +53,7 @@ export const vehicleApi = {
 export async function downloadPrivateVehicleFile(url: string, filename: string): Promise<void> {
   if (!url.startsWith('/api/v1/owner/vehicles/')) throw new Error('Đường dẫn không hợp lệ.')
   const response = await fetch(url, { credentials: 'same-origin' })
-  if (!response.ok) throw new Error(`Không thể tải tệp (${response.status}). Cần phiên xác thực hợp lệ.`)
+  if (!response.ok) throw new Error(apiErrorMessage(response.status))
   const objectUrl = URL.createObjectURL(await response.blob())
   const link = document.createElement('a')
   link.href = objectUrl

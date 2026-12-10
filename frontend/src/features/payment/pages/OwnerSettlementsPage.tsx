@@ -1,4 +1,6 @@
-import { SearchDateTime } from '../../vehicle/components/VehicleSearchControls'
+import './paymentPages.css'
+import { SearchDateTime, SearchChoice } from '../../vehicle/components/VehicleSearchControls'
+import { SlidersHorizontal, RotateCcw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../../../shared/components/EmptyState'
@@ -10,10 +12,10 @@ import { SettlementStatusValues, type SettlementStatus } from '../../../shared/t
 import { formatDateTime, formatMoney } from '../../../shared/utils/format'
 import { paymentApi } from '../api/paymentApi'
 import {
-  field,
   panel,
   paymentErrorText,
   secondary,
+  button,
   settlementStatusText,
   toVietnamUtc,
 } from '../components/paymentHelpers'
@@ -56,11 +58,11 @@ export function OwnerSettlementsPage() {
   }, [appliedFilters, page])
 
   return (
-    <main className="mx-auto max-w-6xl space-y-5 p-6">
-      <h1 className="text-2xl font-bold">Quyết toán doanh thu chủ xe</h1>
+    <main className="mr-pay-page mr-pay-settlements mx-auto max-w-6xl space-y-5 p-6">
+      <h1 className="text-2xl font-bold">Quyết toán doanh thu</h1>
 
       <form
-        className={`${panel} grid gap-3 sm:grid-cols-3`}
+        className={`${panel} mr-pay-toolbar mr-pay-settlement-filter`}
         onSubmit={(e) => {
           e.preventDefault()
           try {
@@ -76,37 +78,22 @@ export function OwnerSettlementsPage() {
           }
         }}
       >
-        <label className="block text-sm">
-          Trạng thái quyết toán
-          <select
-            className={field}
-            value={status}
-            onChange={(e) => setStatus(e.target.value as SettlementStatus | '')}
-          >
-            <option value="">Tất cả</option>
-            {SettlementStatusValues.map((s) => (
-              <option key={s} value={s}>
-                {settlementStatusText[s]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SearchChoice variant="field" label="Trạng thái" value={status} choices={[{value:'',label:'Tất cả'}, ...SettlementStatusValues.map(value => ({value,label:settlementStatusText[value]}))]} onChange={value => setStatus(value as SettlementStatus | '')}/>
 
         <SearchDateTime label="Ghi nhận từ" mode="any" value={from} onChange={setFrom}/>
 
         <SearchDateTime label="Ghi nhận trước" mode="any" value={to} onChange={setTo}/>
 
-        <div className="sm:col-span-3">
-          <button type="submit" className={secondary}>
-            Lọc quyết toán
-          </button>
+        <div className="mr-pay-filter-actions">
+          <button type="submit" className={button}><SlidersHorizontal size={15}/> Lọc</button>
+          <button type="button" className={secondary} onClick={() => { setStatus(''); setFrom(''); setTo(''); setAppliedFilters({}); setPage(1); setError('') }}><RotateCcw size={15}/> Đặt lại</button>
         </div>
       </form>
 
       {error && <ErrorState message={error} />}
       {loading && <LoadingState />}
 
-      {data && !loading && (
+      {data && !loading && !error && (
         <>
           <p className="text-sm text-slate-600">Tổng cộng {data.totalItems} khoản quyết toán</p>
           {data.items.length === 0 ? (
@@ -114,19 +101,19 @@ export function OwnerSettlementsPage() {
           ) : (
             <div className="space-y-3">
               {data.items.map((item) => (
-                <article key={item.bookingId} className={panel}>
+                <article key={item.bookingId} className={`${panel} mr-pay-settlement-card`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="font-bold">
+                      <h2 className="mr-pay-status" data-status={item.settlementStatus}>
                         {settlementStatusText[item.settlementStatus] ?? item.settlementStatus}
                       </h2>
-                      <p className="break-all text-xs text-slate-500">Chuyến thuê: {item.bookingId}</p>
+                      <p className="mr-pay-reference" title={item.bookingId}>Chuyến thuê: {item.bookingId.slice(0, 8)}…</p>
                     </div>
-                    <span className="text-lg font-bold text-green-700">
+                    <span className="mr-pay-money">
                       {formatMoney(item.totalEntitlementAmount)}
                     </span>
                   </div>
-                  <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+                  <dl className="mr-pay-settlement-breakdown">
                     <div>
                       <dt className="text-slate-500">Tiền thuê khách trả</dt>
                       <dd className="font-medium">{formatMoney(item.customerRentalAmount)}</dd>

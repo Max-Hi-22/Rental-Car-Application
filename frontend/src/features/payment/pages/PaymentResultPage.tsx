@@ -1,3 +1,4 @@
+import './paymentPages.css'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ErrorState } from '../../../shared/components/ErrorState'
@@ -68,7 +69,7 @@ export function PaymentResultPage() {
 
   if (!sessionId) {
     return (
-      <main className="mx-auto max-w-2xl space-y-4 p-6">
+      <main className="mr-pay-page mx-auto max-w-2xl space-y-4 p-6">
         <section className={panel}>
           <h1 className="text-2xl font-bold">Kết quả thanh toán</h1>
           <p className="text-slate-600">Không tìm thấy mã phiên thanh toán trong đường dẫn trả về.</p>
@@ -87,7 +88,7 @@ export function PaymentResultPage() {
   const isFailed = session?.sessionStatus === 'FAILED' || session?.sessionStatus === 'EXPIRED'
 
   return (
-    <main className="mx-auto max-w-2xl space-y-4 p-6">
+    <main className="mr-pay-page mx-auto max-w-2xl space-y-4 p-6">
       <section className={panel}>
         <h1 className="text-2xl font-bold">Kết quả thanh toán</h1>
 

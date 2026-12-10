@@ -1,0 +1,88 @@
+/* Payment layout */
+.mr-pay-page { width: 100%; min-width: 0; padding: clamp(14px, 2.5vw, 28px); color: #132f40; container-type: inline-size; }
+.mr-pay-page h1 { font-size: clamp(22px, 2.5vw, 30px); line-height: 1.3; letter-spacing: -.025em; }
+.mr-pay-page h2 { font-size: 18px; line-height: 1.4; }
+.mr-pay-page :is(section, article, form, div).rounded-xl { border-radius: 10px; }
+.mr-pay-page .rounded-2xl, .mr-pay-page .rounded-3xl { border-radius: 10px; }
+.mr-pay-page .rounded-lg { border-radius: 8px; }
+.mr-pay-page .border-slate-200 { border-color: #d9e3e9; }
+.mr-pay-page .shadow-sm { box-shadow: 0 2px 8px #132f4008; }
+.mr-pay-page :is(section, article, form, dl, dd) { min-width: 0; overflow-wrap: anywhere; }
+/* Payment controls */
+.mr-pay-page :is(input, select, textarea).border-slate-300 { border-color: #d9e3e9; border-radius: 8px; min-width: 0; font-size: 14px; }
+.mr-pay-page :is(button, a).bg-blue-700 { background: #075f7d; color: white; }
+.mr-pay-page :is(button, a).bg-blue-700:hover:not(:disabled) { background: #064b64; }
+.mr-pay-page :is(button, a).border-slate-300 { border-color: #d9e3e9; color: #075f7d; }
+.mr-pay-page :is(button, a).border-slate-300:hover:not(:disabled) { background: #e4f6fb; border-color: #91c4d2; }
+.mr-pay-page :is(button, a):is(.bg-blue-700, .border-slate-300) { min-height: 38px; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; white-space: normal; }
+.mr-pay-page :is(button, a, input, select, textarea):focus-visible { outline-color: #075f7d; }
+.mr-pay-page .text-blue-700, .mr-pay-page .text-blue-900 { color: #075f7d; }
+.mr-pay-page .bg-blue-50 { background-color: #e4f6fb; }
+.mr-pay-page .border-blue-200 { border-color: #cce4ec; }
+/* Simulation header */
+.mr-pay-page > .rounded-3xl { background: linear-gradient(105deg, #073b50, #075f7d); box-shadow: 0 4px 12px #132f4015; }
+/* Narrow content */
+@container (max-width: 760px) {
+  .mr-pay-page :is(.sm\:grid-cols-3, .sm\:grid-cols-4, .lg\:grid-cols-4) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container (max-width: 560px) {
+  .mr-pay-page :is(.sm\:grid-cols-2, .sm\:grid-cols-3, .sm\:grid-cols-4, .lg\:grid-cols-4) { grid-template-columns: minmax(0,1fr); }
+}
+
+/* Compact QR checkout */
+.mr-checkout-page { max-width: 860px; margin-inline: auto; padding: 24px 16px; }
+.mr-checkout-page .mr-checkout-card { padding: clamp(16px, 2.5vw, 24px); border: 1px solid #d9e3e9; border-radius: 10px; background: white; box-shadow: 0 4px 20px #132f400a; display: grid; gap: 14px; }
+.mr-checkout-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.mr-checkout-title h1 { font-size: 23px; }
+.mr-checkout-title span { font-size: 13px; font-weight: 700; color: #075f7d; }
+.mr-checkout-note { padding: 9px 12px; }
+.mr-checkout-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 24px; align-items: start; }
+.mr-checkout-qr { display: grid; justify-items: center; gap: 10px; padding: 14px; background: #f4f8fa; border: 1px solid #d9e3e9; border-radius: 8px; text-align: center; }
+.mr-checkout-qr-image { width: min(100%, 240px); background: white; padding: 6px; border-radius: 8px; }
+.mr-checkout-info { display: grid; gap: 10px; min-width: 0; }
+.mr-checkout-amount { font-size: clamp(24px, 4vw, 32px); line-height: 1.2; }
+.mr-checkout-details { display: grid; gap: 8px; padding: 10px 0; border-block: 1px solid #d9e3e9; }
+.mr-checkout-timer { padding: 9px 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+@container (max-width: 530px) { .mr-checkout-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; } .mr-checkout-qr-image { width: min(100%, 210px); } }
+
+/* Compact financial workspaces */
+.mr-pay-admin,.mr-pay-settlements { max-width:1440px; }
+.mr-pay-admin .mr-pay-toolbar,.mr-pay-settlements .mr-pay-toolbar { display:grid; align-items:end; gap:12px; padding:16px; }
+.mr-pay-toolbar > * { margin-block:0!important; min-width:0; }
+.mr-pay-reconcile { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; }
+.mr-pay-reconcile-heading { grid-column:1/-1; }
+.mr-pay-reconcile-heading h2 { font-size:16px; }
+.mr-pay-admin-filter { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.mr-pay-settlement-filter { grid-template-columns:repeat(3,minmax(0,1fr)) auto; }
+.mr-pay-toolbar label { display:grid; gap:5px; font-size:12px; }
+.mr-pay-toolbar label input { height:40px; margin:0; }
+.mr-pay-toolbar .vs-choice-trigger { min-height:60px; padding:8px 12px; }
+.mr-pay-filter-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
+.mr-pay-filter-actions button,.mr-pay-admin > div:first-child button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; }
+.mr-pay-search { position:relative; display:block; }
+.mr-pay-search svg { position:absolute; left:10px; top:12px; color:#64748b; pointer-events:none; }
+.mr-pay-search input { padding-left:34px; }
+.mr-pay-tabs { display:flex; flex-wrap:wrap; gap:5px; padding:4px; background:#e8eef1; border-radius:8px; width:fit-content; }
+.mr-pay-tabs button:not(.bg-blue-700) { border-color:transparent; background:transparent; }
+.mr-pay-table-wrap { overflow-x:auto; border:1px solid #d9e3e9; border-radius:10px; background:white; }
+.mr-pay-table { width:100%; border-collapse:collapse; text-align:left; font-size:13px; min-width:760px; }
+.mr-pay-table th { padding:12px 14px; background:#f1f5f7; color:#526b7a; font-size:12px; font-weight:650; }
+.mr-pay-table td { padding:12px 14px; border-top:1px solid #e2e8f0; vertical-align:middle; }
+.mr-pay-table tbody tr:nth-child(even) { background:#fafcfd; }
+.mr-pay-table td > span:not(.mr-pay-status) { display:block; font-size:12px; color:#526b7a; margin-top:4px; }
+.mr-pay-table td:last-child a { display:inline-flex; align-items:center; white-space:nowrap; }
+.mr-pay-id summary { color:#075f7d; cursor:pointer; font-weight:600; }
+.mr-pay-id p { max-width:210px; overflow-wrap:anywhere; font-size:12px; margin-top:6px; }
+.mr-pay-status { display:inline-flex; width:fit-content; align-items:center; border-radius:6px; padding:4px 8px; font-size:12px!important; font-weight:600; background:#edf1f4; color:#526b7a; }
+.mr-pay-status:is([data-status="VERIFIED_SUCCESS"],[data-status="SETTLED_SIMULATED"]) { background:#e4f5ed; color:#166534; }
+.mr-pay-status:is([data-status="PENDING"],[data-status="LATE_SUCCESS"],[data-status="DUPLICATE_SUCCESS"],[data-status="UNKNOWN"]) { background:#fef3e2; color:#92400e; }
+.mr-pay-status[data-status="FAILED"] { background:#fee2e2; color:#991b1b; }
+.mr-pay-money { font-weight:700; color:#075f7d; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.mr-pay-settlement-card { padding:16px!important; border-left:2px solid #075f7d!important; }
+.mr-pay-settlement-card .mr-pay-money { font-size:22px; }
+.mr-pay-reference { font-size:12px; color:#526b7a; margin-top:5px; }
+.mr-pay-settlement-breakdown { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; padding:12px 0; border-block:1px solid #e2e8f0; font-size:13px; }
+.mr-pay-settlement-breakdown dt { font-size:12px; }
+.mr-pay-settlement-breakdown dd { margin-top:4px; }
+@container (max-width:950px) { .mr-pay-settlement-filter,.mr-pay-reconcile { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@container (max-width:650px) { .mr-pay-admin-filter,.mr-pay-settlement-filter,.mr-pay-reconcile { grid-template-columns:minmax(0,1fr); } .mr-pay-settlement-breakdown { grid-template-columns:repeat(2,minmax(0,1fr)); } }
