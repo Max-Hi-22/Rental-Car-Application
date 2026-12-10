@@ -21,6 +21,13 @@ public sealed class BookingRoleHttpTests : IClassFixture<WebApplicationFactory<P
 
     [Theory]
     [InlineData("/api/v1/admin/bookings", false)]
+    [InlineData("/api/v1/owner/bookings/" + Id + "/complete", true)]
+    [InlineData("/api/v1/owner/statistics/revenue", false)]
+    [InlineData("/api/v1/admin/statistics/revenue", false)]
+    [InlineData("/api/v1/admin/statistics/bookings", false)]
+    [InlineData("/api/v1/owner/statistics/bookings", false)]
+    [InlineData("/api/v1/owner/statistics/bookings/export", false)]
+    [InlineData("/api/v1/admin/statistics/options", false)]
     [InlineData("/api/v1/admin/booking-exceptions", false)]
     [InlineData("/api/v1/admin/booking-exceptions/" + Id + "/release-safety-block", true)]
     [InlineData("/api/v1/admin/reviews", false)]

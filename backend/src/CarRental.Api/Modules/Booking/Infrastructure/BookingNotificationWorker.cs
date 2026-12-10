@@ -11,7 +11,7 @@ namespace CarRental.Api.Modules.Booking.Infrastructure;
 public sealed class BookingNotificationWorker(IServiceScopeFactory scopes, IConfiguration config, ILogger<BookingNotificationWorker> logger) : BackgroundService
 {
     private const string Consumer = "booking-notification-v1";
-    private static readonly string[] Types = ["BOOKING_STATUS_CHANGED", "BOOKING_EXCEPTION_CHANGED", "BOOKING_CANCELLED", "TRIP_COMPLETED", "BOOKING_SAFETY_BLOCK_RELEASED", "BOOKING_RESPONSE_REMINDER", "BOOKING_PAYMENT_REMINDER", "BOOKING_PICKUP_REMINDER", "BOOKING_RETURN_REMINDER"];
+    private static readonly string[] Types = ["BOOKING_STATUS_CHANGED", "BOOKING_EXCEPTION_CHANGED", "BOOKING_CANCELLED", "TRIP_COMPLETED", "BOOKING_SAFETY_BLOCK_RELEASED", "BOOKING_RESPONSE_REMINDER", "BOOKING_PAYMENT_REMINDER", "BOOKING_PICKUP_REMINDER", "BOOKING_RETURN_REMINDER", "REVIEW_CREATED", "REVIEW_REPLY_CREATED"];
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         if (!config.GetValue<bool>("Booking:EnableNotificationWorker")) return;
@@ -58,21 +58,14 @@ public sealed class BookingNotificationWorker(IServiceScopeFactory scopes, IConf
             if (e.EventType == "BOOKING_RESPONSE_REMINDER") recipients.IntersectWith([b.OwnerId]);
             if (e.EventType == "BOOKING_PAYMENT_REMINDER") recipients.IntersectWith([b.RenterId]);
             if (e.EventType.EndsWith("_REMINDER", StringComparison.Ordinal) && !BookingReminderPolicy.ShouldNotify(e.EventType, b, now)) recipients.Clear();
-            var message = e.EventType switch
-            {
-                "BOOKING_EXCEPTION_CHANGED" => "Có cập nhật sự cố. Vui lòng kiểm tra chi tiết chuyến thuê.",
-                "BOOKING_CANCELLED" => "Chuyến thuê đã bị hủy. Kiểm tra thông tin thanh toán.",
-                "TRIP_COMPLETED" => "Chuyến thuê đã hoàn thành. Kiểm tra chi tiết chuyến đi.",
-                "BOOKING_SAFETY_BLOCK_RELEASED" => "Admin đã xác nhận phương tiện an toàn. Việc điều tra sự cố có thể vẫn tiếp tục.",
-                "BOOKING_RESPONSE_REMINDER" => "Yêu cầu thuê sắp hết hạn phản hồi.",
-                "BOOKING_PAYMENT_REMINDER" => "Thời gian giữ xe sắp hết. Kiểm tra thanh toán.",
-                "BOOKING_PICKUP_REMINDER" => "Sắp đến giờ nhận xe.",
-                "BOOKING_RETURN_REMINDER" => "Sắp đến giờ trả xe.",
-                _ => "Trạng thái yêu cầu thuê đã thay đổi. Vui lòng kiểm tra."
-            };
+            if (e.EventType == "REVIEW_CREATED") recipients.IntersectWith([b.OwnerId]);
+            if (e.EventType == "REVIEW_REPLY_CREATED") recipients.IntersectWith([b.RenterId]);
             foreach (var account in recipients)
+            {
+                var (title, message) = BookingNotificationText.Describe(e.EventType, e.PayloadJson, account == b.OwnerId);
                 db.Notifications.Add(new() { RecipientId = account, EventId = id, NotificationType = e.EventType,
-                    Title = "Cập nhật chuyến thuê", Message = message, EntityType = "Booking", EntityId = b.Id, CreatedAt = now });
+                    Title = title, Message = message, EntityType = "Booking", EntityId = b.Id, CreatedAt = now });
+            }
             db.Set<ProcessedEvent>().Add(new() { Consumer = Consumer, EventId = id, ProcessedAt = now });
             return true;
         }, ct);

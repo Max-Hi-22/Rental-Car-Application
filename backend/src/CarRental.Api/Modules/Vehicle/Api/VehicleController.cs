@@ -26,6 +26,8 @@ public sealed class VehicleController(VehicleManagementService management,Vehicl
     }
     [AllowAnonymous,HttpGet("api/v1/vehicles")]
     public Task<IActionResult> Search([FromQuery] VehicleSearch query,CancellationToken ct)=>Execute(()=>publicService.Search(query,ct),authenticated:false);
+    [AllowAnonymous,HttpGet("api/v1/vehicles/search-options")]
+    public Task<IActionResult> SearchOptions(CancellationToken ct)=>Execute(()=>publicService.SearchOptions(ct),authenticated:false);
     [AllowAnonymous,HttpGet("api/v1/vehicles/{vehicleId:guid}")]
     public Task<IActionResult> PublicDetail(Guid vehicleId,CancellationToken ct)=>Execute(()=>publicService.Detail(vehicleId,ct),authenticated:false);
     [AllowAnonymous,HttpGet("api/v1/vehicles/{vehicleId:guid}/availability")]

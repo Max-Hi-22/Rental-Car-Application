@@ -1,3 +1,4 @@
+using CarRental.Api.Modules.Booking.Domain;
 using CarRental.Api.Modules.Payment.Domain;
 using CarRental.Api.Shared.Contracts.Enums;
 using CarRental.Api.Shared.Persistence;
@@ -32,5 +33,7 @@ public sealed class PaymentRecordConfiguration : IEntityTypeConfiguration<Paymen
 
         e.HasIndex(x => new { x.BookingId, x.PaymentKind }).IsUnique();
         e.HasIndex(x => x.PaymentRecordStatus);
+
+        e.HasOne<RentalBooking>().WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.NoAction);
     }
 }

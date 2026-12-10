@@ -60,3 +60,6 @@ coverage/
 *.cache
 .DS_Store
 Thumbs.db
+
+# Local MRcar credentials (defense in depth; actual file is outside the repo)
+**/mrcar.local.json

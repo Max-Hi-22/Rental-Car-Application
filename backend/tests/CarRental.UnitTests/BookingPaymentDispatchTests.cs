@@ -58,6 +58,7 @@ public sealed class BookingPaymentDispatchTests
         public Task OnExceptionChangedAsync(Guid bookingId, CancellationToken ct) { LastEvent = "BOOKING_EXCEPTION_CHANGED"; LastBooking = bookingId; return Task.CompletedTask; }
         public Task InitializeObligationsAsync(BookingFinancialSnapshotDto snapshot, CancellationToken ct) => throw new NotSupportedException();
         public Task<PaymentSummaryDto> GetPaymentSummaryAsync(Guid bookingId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> HasOpenFinancialObligationsAsync(Guid bookingId, CancellationToken ct) => throw new NotSupportedException();
         public Task<ReconciliationResultDto> ReconcileAdvanceAsync(Guid bookingId, CancellationToken ct) => throw new NotSupportedException();
         public Task ApplyBookingPaymentDecisionAsync(PaymentApplicationDecisionDto decision, CancellationToken ct) => throw new NotSupportedException();
     }

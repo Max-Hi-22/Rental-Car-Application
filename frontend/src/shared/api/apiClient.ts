@@ -1,5 +1,6 @@
 
 import type { ApiError, ApiResponse } from '../types/api'
+import { accessToken, clearSession } from './sessionStore'
 
 export class ApiClientError extends Error {
   public readonly status: number
@@ -28,6 +29,8 @@ export async function apiRequest<T>(
   const headers = new Headers(options.headers)
 
   headers.set('Accept', 'application/json')
+  const token = await accessToken()
+  if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`)
 
   if (
     typeof options.body === 'string' &&
@@ -38,8 +41,11 @@ export async function apiRequest<T>(
 
   const response = await fetch(`/api/v1${endpoint}`, {
     ...options,
+    credentials: 'same-origin',
     headers,
   })
+
+  if (response.status === 401 && token) clearSession(token)
 
   let result: ApiResponse<T>
 

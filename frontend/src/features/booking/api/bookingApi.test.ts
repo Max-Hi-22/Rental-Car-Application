@@ -10,6 +10,12 @@ describe('Booking frontend helpers', () => {
   it('rejects invalid calendar days', () => { expect(() => toVietnamUtc('2026-02-30T08:00')).toThrow() })
   it('rejects empty time', () => { expect(() => toVietnamUtc('')).toThrow() })
   it('encodes filters and omits empty values', () => { expect(queryString({ q:'a b', page:2, status:'', other:undefined })).toBe('?q=a+b&page=2') })
+  it('requests a fresh authoritative quote with selected dates and voucher, with abort support', async () => {
+    const input = { vehicleId: 'vehicle-1', scheduledStartAt: '2026-12-10T01:00:00.000Z', scheduledEndAt: '2026-12-10T03:00:00.000Z', promotionCode: 'DEMO50' }
+    const { signal } = new AbortController()
+    await bookingApi.quote(input, signal)
+    expect(request).toHaveBeenCalledWith('/bookings/quotes', { method: 'POST', body: JSON.stringify(input), signal })
+  })
   it('uses the supplied idempotency key without calculating money', async () => {
     await bookingApi.submit({quoteId:'quote-1',collateralType:'CASH_15M',collateralAcknowledged:true},'same-key')
     expect(request).toHaveBeenCalledWith('/bookings', expect.objectContaining({ method:'POST', headers:{'Idempotency-Key':'same-key'}, body:JSON.stringify({quoteId:'quote-1',collateralType:'CASH_15M',collateralAcknowledged:true}) }))

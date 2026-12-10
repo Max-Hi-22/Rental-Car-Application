@@ -5,13 +5,28 @@ import { formatDateTime, formatMoney } from '../../../shared/utils/format'
 import type { CancellationEstimateDto } from '../../../shared/types/contracts'
 import { bookingApi } from '../api/bookingApi'
 import { ErrorNotice, Status } from '../components/bookingUi'
-import {button, secondary, panel, field, errorText, statusText,
+import {
+  button,
+  secondary,
+  panel,
+  field,
+  errorText,
+  statusText,
 } from '../components/bookingHelpers'
 import { useLoad } from '../components/useBookingLoad'
 import { QuoteAmounts } from './BookingCheckoutPage'
 import { BookingReviewPanel } from '../components/BookingReviewPanel'
 import { BookingExceptionPanel } from '../components/BookingExceptionPanel'
+import { BookingReturnPanel } from '../components/BookingReturnPanel'
 import type { BookingDetailDto, BookingView } from '../types/bookingTypes'
+import { useConfirmDialog } from '../../../shared/components/useConfirmDialog'
+import { CancellationPolicyNotice } from '../components/CancellationPolicyNotice'
+import { BookingPaymentPanel } from '../../payment/components/BookingPaymentPanel'
+
+function waitingForTripStart(booking: BookingDetailDto) {
+  return booking.tripFlowVersion === 2 && Boolean(booking.pickupReadyAt) &&
+    booking.bookingStatus === 'CONFIRMED' && booking.paymentStatus === 'FULLY_PAID' && !booking.hasBlockingException
+}
 
 export function BookingDetailPage({ view }: { view: BookingView }) {
   const { bookingId = '' } = useParams()
@@ -22,7 +37,9 @@ export function BookingDetailPage({ view }: { view: BookingView }) {
     [bookingId]
   )
 
-  const state = useLoad(load, revision)
+  // Refresh only the data while waiting; do not unmount the booking or its forms.
+  const state = useLoad(load, revision, waitingForTripStart)
+  const reload = useCallback(() => setRevision(n => n + 1), [])
 
   return (
     <main className="mx-auto max-w-5xl space-y-5 p-6">
@@ -34,6 +51,12 @@ export function BookingDetailPage({ view }: { view: BookingView }) {
       </Link>
 
       <ErrorNotice error={state.error} />
+      {state.pollExhausted && state.data && waitingForTripStart(state.data) && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          Đã thanh toán đủ nhưng chuyến thuê chưa bắt đầu. Xe có thể vẫn đang được thuê ở chuyến khác hoặc chưa đủ điều kiện bàn giao. Hệ thống đã tạm dừng tự kiểm tra trạng thái.
+          <button type="button" className={`${secondary} ml-2`} onClick={reload}>Cập nhật trạng thái</button>
+        </div>
+      )}
 
       {state.loading && (
         <p role="status">Đang tải chuyến thuê…</p>
@@ -44,7 +67,7 @@ export function BookingDetailPage({ view }: { view: BookingView }) {
           key={`${bookingId}-${revision}`}
           booking={state.data}
           view={view}
-          reload={() => setRevision(n => n + 1)}
+          reload={reload}
         />
       )}
     </main>
@@ -60,6 +83,7 @@ function DetailContent({
   view: BookingView
   reload: () => void
 }) {
+  const { confirm, dialog } = useConfirmDialog()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [reason, setReason] = useState('')
@@ -166,6 +190,7 @@ function DetailContent({
 
   return (
     <>
+      {dialog}
       {/* Booking information */}
       <section className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -277,21 +302,18 @@ function DetailContent({
 
         {b.paymentSummary.isSimulated && (
           <p className="text-amber-800">
-            Thanh toán mô phỏng.
+            Chế độ kiểm thử · Không phát sinh tiền thật.
           </p>
         )}
 
-        {renter &&
-          (
-            b.allowedActions.includes('PAY_ADVANCE') ||
-            b.allowedActions.includes('PAY_REMAINING')
-          ) && (
-            <p className="rounded bg-blue-50 p-3">
-              Có khoản được phép thanh toán.
-              Giao diện thực hiện thanh toán do module
-              Payment cung cấp.
-            </p>
-          )}
+        <BookingPaymentPanel
+          bookingId={b.bookingId}
+          tripFlowVersion={b.tripFlowVersion}
+          isRenter={renter}
+          allowedActions={b.allowedActions}
+          initialSummary={b.paymentSummary}
+          onPaymentUpdated={reload}
+        />
       </section>
 
       {/* Booking actions */}
@@ -302,14 +324,40 @@ function DetailContent({
 
         <ErrorNotice error={error} />
 
+        {renter && (b.allowedActions.includes('DEMO_START_TRIP') ||
+          b.allowedActions.includes('DEMO_COMPLETE_TRIP')) && (
+          <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <h3 className="font-semibold text-amber-900">Công cụ kiểm thử chuyến thuê</h3>
+            <p className="text-sm text-amber-900">
+              Chỉ dành cho dữ liệu kiểm thử. Lịch đặt xe và khoảng đệm 120 phút không thay đổi.
+            </p>
+            {b.allowedActions.includes('DEMO_START_TRIP') && (
+              <button className={button} disabled={busy} onClick={async () => {
+                if (await confirm((b.tripFlowVersion ?? 1) >= 2 ? 'Mô phỏng đến giờ nhận xe để mở thanh toán phần còn lại?' : 'Mô phỏng đến giờ nhận xe và bắt đầu chuyến thuê?')) {
+                  void run(() => bookingApi.simulateTrip(b.bookingId, true))
+                }
+              }}>{(b.tripFlowVersion ?? 1) >= 2 ? 'Đến thời điểm nhận xe (mô phỏng)' : 'Bắt đầu chuyến thuê (mô phỏng)'}</button>
+            )}
+            {b.allowedActions.includes('DEMO_COMPLETE_TRIP') && (
+              <button className={button} disabled={busy} onClick={async () => {
+                if (await confirm((b.tripFlowVersion ?? 1) >= 2 ? 'Mô phỏng đến giờ trả xe để chủ xe xác nhận hoàn thành?' : 'Mô phỏng kết thúc chuyến thuê để mở thanh toán phần còn lại?')) {
+                  void run(() => bookingApi.simulateTrip(b.bookingId, false))
+                }
+              }}>{(b.tripFlowVersion ?? 1) >= 2 ? 'Đến thời điểm trả xe (mô phỏng)' : 'Hoàn thành chuyến thuê (mô phỏng)'}</button>
+            )}
+          </div>
+        )}
+
+        <BookingReturnPanel booking={b} view={view} reload={reload}/>
+
         {/* Accept booking */}
         {owner && b.allowedActions.includes('ACCEPT') && (
           <button
             className={button}
             disabled={busy}
-            onClick={() => {
+            onClick={async () => {
               if (
-                window.confirm(
+                await confirm(
                   'Chấp nhận yêu cầu và giữ lịch xe?'
                 )
               ) {
@@ -325,11 +373,11 @@ function DetailContent({
         {owner && b.allowedActions.includes('REJECT') && (
           <form
             className="space-y-2"
-            onSubmit={e => {
+            onSubmit={async e => {
               e.preventDefault()
 
               if (
-                window.confirm(
+                await confirm(
                   'Từ chối yêu cầu này?'
                 )
               ) {
@@ -386,11 +434,11 @@ function DetailContent({
               {estimate && (
                 <form
                   className="space-y-3 rounded-lg bg-amber-50 p-4"
-                  onSubmit={e => {
+                  onSubmit={async e => {
                     e.preventDefault()
 
                     if (
-                      window.confirm(
+                      await confirm(
                         'Xác nhận hủy chuyến thuê?'
                       )
                     ) {
@@ -417,11 +465,10 @@ function DetailContent({
                     {formatDateTime(
                       estimate.calculatedAt
                     )}
-                    {' · '}
-                    Chính sách{' '}
-                    {estimate.cancellationPolicyVersion}
+
                   </p>
 
+                  <CancellationPolicyNotice version={estimate.cancellationPolicyVersion}/>
                   {estimate.isProvisional && (
                     <label className="flex gap-2">
                       <input
@@ -494,7 +541,7 @@ function DetailContent({
 
               <p className="text-sm text-slate-600">
                 {h.transitionSource}{' '}
-                {h.reasonCode ?? ''}
+                {h.reasonCode === 'DEMO_SCHEDULED_START' ? 'Bắt đầu chuyến thuê (mô phỏng)' : h.reasonCode === 'DEMO_SCHEDULED_END' ? 'Hoàn thành chuyến thuê (mô phỏng)' : h.reasonCode ?? ''}
               </p>
             </li>
           ))}

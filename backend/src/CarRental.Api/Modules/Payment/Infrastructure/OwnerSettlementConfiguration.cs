@@ -1,5 +1,6 @@
 using CarRental.Api.Modules.Account.Domain;
 using CarRental.Api.Modules.Payment.Domain;
+using CarRental.Api.Modules.Booking.Domain;
 using CarRental.Api.Shared.Contracts.Enums;
 using CarRental.Api.Shared.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +32,7 @@ public sealed class OwnerSettlementConfiguration : IEntityTypeConfiguration<Owne
         e.HasIndex(x => x.SettlementStatus);
 
         e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.OwnerId);
+        e.HasOne<RentalBooking>().WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.NoAction);
         // Foreign key to bookings is added once the Booking entity is on the integration branch.
     }
 }

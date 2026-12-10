@@ -14,6 +14,7 @@ public sealed record StatisticsMetricsDto
     public int? NoShowCount { get; init; }
     public decimal? RequestCancellationRate { get; init; }
     public IReadOnlyDictionary<string, int>? BookingStatusCounts { get; init; }
+    public IReadOnlyDictionary<string, int>? BookingCancellationReasonCounts { get; init; }
     public long? GrossBookingValue { get; init; }
     public long? NetBookingValue { get; init; }
     public long? CustomerCollectedAmount { get; init; }

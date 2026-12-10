@@ -23,6 +23,115 @@ namespace CarRental.Api.Shared.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("CarRental.Api.Modules.Account.Domain.AccountActionToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("expires_at");
+
+                    b.Property<int>("FailedAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("failed_attempts");
+
+                    b.Property<string>("PendingEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)")
+                        .HasColumnName("pending_email");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)")
+                        .HasColumnName("purpose");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("binary(32)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("AccountId", "Purpose", "CreatedAt");
+
+                    b.ToTable("account_action_tokens", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Account.Domain.AccountStatusHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("AccountStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("account_status");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("EffectiveAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("effective_at");
+
+                    b.Property<string>("EffectiveRolesJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("effective_roles_json");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<string>("VerificationStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("verification_status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("AccountId", "EffectiveAt");
+
+                    b.ToTable("account_status_history", "dbo");
+                });
+
             modelBuilder.Entity("CarRental.Api.Modules.Account.Domain.ApplicationRole", b =>
                 {
                     b.Property<Guid>("Id")
@@ -284,6 +393,2523 @@ namespace CarRental.Api.Shared.Persistence.Migrations
                     b.HasIndex("ReplacedBySessionId");
 
                     b.ToTable("auth_sessions", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Account.Domain.IdentityDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date")
+                        .HasColumnName("birth_date");
+
+                    b.Property<byte[]>("DocumentNumberEncrypted")
+                        .HasColumnType("varbinary(max)")
+                        .HasColumnName("document_number_encrypted");
+
+                    b.Property<string>("DocumentStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("document_status");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("document_type");
+
+                    b.Property<int>("DocumentVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("document_version");
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date")
+                        .HasColumnName("expires_on");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("file_id");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_current");
+
+                    b.Property<byte[]>("LegalNameEncrypted")
+                        .HasColumnType("varbinary(max)")
+                        .HasColumnName("legal_name_encrypted");
+
+                    b.Property<string>("LicenseCategory")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("license_category");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedById")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("reviewed_by_id");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("uploaded_at");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FileId");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.HasIndex("AccountId", "DocumentType")
+                        .IsUnique()
+                        .HasFilter("[is_current] = 1");
+
+                    b.HasIndex("AccountId", "DocumentType", "DocumentVersion")
+                        .IsUnique();
+
+                    b.ToTable("identity_documents", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Account.Domain.OwnerApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("ApplicationStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("application_status");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ReviewReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("review_reason");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedById")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("reviewed_by_id");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId")
+                        .IsUnique()
+                        .HasFilter("[application_status] = 'PENDING'");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.ToTable("owner_applications", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.BookingCancellation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<string>("CancellationReasonCode")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("cancellation_reason_code");
+
+                    b.Property<DateTimeOffset>("CancelledAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("FeeRateBps")
+                        .HasColumnType("int")
+                        .HasColumnName("fee_rate_bps");
+
+                    b.Property<string>("PolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)")
+                        .HasColumnName("policy_version");
+
+                    b.Property<string>("PreviousStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("previous_status");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique();
+
+                    b.ToTable("booking_cancellations", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_booking_cancellation_rate", "[fee_rate_bps] BETWEEN 0 AND 10000");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.BookingException", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<string>("ExceptionStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("exception_status");
+
+                    b.Property<string>("ExceptionType")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("exception_type");
+
+                    b.Property<bool>("IsBlocking")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_blocking");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("opened_at");
+
+                    b.Property<string>("Resolution")
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("resolution");
+
+                    b.Property<string>("ResolutionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("resolution_reason");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid?>("ResolvedById")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("resolved_by_id");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique()
+                        .HasFilter("[exception_status] = 'OPEN'");
+
+                    b.HasIndex("ResolvedById");
+
+                    b.ToTable("booking_exceptions", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_booking_exception_status", "[exception_status] IN ('OPEN','RESOLVED','DISMISSED')");
+
+                            t.HasCheckConstraint("CK_booking_exception_type", "[exception_type] IN ('RENTER_NO_SHOW','OWNER_NO_SHOW','VEHICLE_MISMATCH','COLLATERAL_UNAVAILABLE','VEHICLE_UNAVAILABLE','ELIGIBILITY_FAILED','TRIP_OVERDUE','TRIP_EARLY_END','FALSE_TRIP_STATUS','OTHER','VEHICLE_DAMAGE','COLLATERAL_NOT_RETURNED')");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.BookingExceptionReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ExceptionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("exception_id");
+
+                    b.Property<string>("ExceptionType")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("exception_type");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid?>("ReporterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("reporter_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExceptionId");
+
+                    b.HasIndex("ReporterId");
+
+                    b.ToTable("exception_reports", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.BookingReservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("BlockedUntilAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("blocked_until_at");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<DateTimeOffset?>("HoldExpiresAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("hold_expires_at");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("released_at");
+
+                    b.Property<string>("ReservationStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("reservation_status");
+
+                    b.Property<DateTimeOffset>("ScheduledEndAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("scheduled_end_at");
+
+                    b.Property<DateTimeOffset>("StartAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("start_at");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_id");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique();
+
+                    b.HasIndex("VehicleId", "ReservationStatus", "StartAt", "BlockedUntilAt");
+
+                    b.ToTable("booking_reservations", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_booking_reservations_period", "[start_at] < [scheduled_end_at] AND [blocked_until_at] >= [scheduled_end_at]");
+
+                            t.HasCheckConstraint("CK_booking_reservations_status", "[reservation_status] IN ('HELD','RESERVED','RELEASED')");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.BookingStatusHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<DateTimeOffset>("EffectiveAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("effective_at");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("new_status");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("previous_status");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<int>("StateVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("state_version");
+
+                    b.Property<string>("TransitionSource")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("transition_source");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("BookingId", "StateVersion")
+                        .IsUnique();
+
+                    b.ToTable("booking_status_history", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_booking_status_history_version", "[state_version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.RentalBooking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AcceptedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<long>("AdminSubsidyAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("admin_subsidy_amount");
+
+                    b.Property<long>("AdvancePaymentAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("advance_payment_amount");
+
+                    b.Property<long>("BaseRentalFee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("base_rental_fee");
+
+                    b.Property<int>("BillableUnits")
+                        .HasColumnType("int")
+                        .HasColumnName("billable_units");
+
+                    b.Property<string>("BillingPolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)")
+                        .HasColumnName("billing_policy_version");
+
+                    b.Property<string>("BookingStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("booking_status");
+
+                    b.Property<string>("CancellationPolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)")
+                        .HasColumnName("cancellation_policy_version");
+
+                    b.Property<string>("CancellationReasonCode")
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("cancellation_reason_code");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<bool>("CollateralAcknowledged")
+                        .HasColumnType("bit")
+                        .HasColumnName("collateral_acknowledged");
+
+                    b.Property<string>("CollateralPolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)")
+                        .HasColumnName("collateral_policy_version");
+
+                    b.Property<bool?>("CollateralReturned")
+                        .HasColumnType("bit")
+                        .HasColumnName("collateral_returned");
+
+                    b.Property<string>("CollateralType")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("collateral_type");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("varchar(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<long>("DiscountAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("discount_amount");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("int")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<string>("FundingSource")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("funding_source");
+
+                    b.Property<DateTimeOffset?>("HoldExpiresAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("hold_expires_at");
+
+                    b.Property<long>("OwnerDiscountAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("owner_discount_amount");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("owner_id");
+
+                    b.Property<long>("OwnerRentalEntitlement")
+                        .HasColumnType("bigint")
+                        .HasColumnName("owner_rental_entitlement");
+
+                    b.Property<string>("PickupAddressSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)")
+                        .HasColumnName("pickup_address_snapshot");
+
+                    b.Property<DateTimeOffset?>("PickupReadyAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("pickup_ready_at");
+
+                    b.Property<string>("PricingMode")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("pricing_mode");
+
+                    b.Property<string>("PromotionCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("promotion_code");
+
+                    b.Property<Guid?>("PromotionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("promotion_id");
+
+                    b.Property<int?>("PromotionVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("promotion_version");
+
+                    b.Property<Guid>("QuoteId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("quote_id");
+
+                    b.Property<long>("RemainingRentalFee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("remaining_rental_fee");
+
+                    b.Property<Guid>("RenterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("renter_id");
+
+                    b.Property<DateTimeOffset>("ResponseDeadlineAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("response_deadline_at");
+
+                    b.Property<DateTimeOffset?>("ReturnReadyAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("return_ready_at");
+
+                    b.Property<DateTimeOffset>("ScheduledEndAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("scheduled_end_at");
+
+                    b.Property<DateTimeOffset>("ScheduledStartAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("scheduled_start_at");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("started_at");
+
+                    b.Property<int>("StateVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("state_version");
+
+                    b.Property<long>("TotalRentalFee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_rental_fee");
+
+                    b.Property<string>("TransitionSource")
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("transition_source");
+
+                    b.Property<int>("TripFlowVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1)
+                        .HasColumnName("trip_flow_version");
+
+                    b.Property<long>("UnitRate")
+                        .HasColumnType("bigint")
+                        .HasColumnName("unit_rate");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_id");
+
+                    b.Property<Guid>("VehicleIdentityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_identity_id");
+
+                    b.Property<string>("VehicleSnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("vehicle_snapshot_json");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PromotionId");
+
+                    b.HasIndex("QuoteId")
+                        .IsUnique();
+
+                    b.HasIndex("BookingStatus", "HoldExpiresAt");
+
+                    b.HasIndex("BookingStatus", "ResponseDeadlineAt");
+
+                    b.HasIndex("OwnerId", "ScheduledStartAt");
+
+                    b.HasIndex("RenterId", "ScheduledStartAt");
+
+                    b.HasIndex("VehicleIdentityId", "BookingStatus", "ScheduledStartAt");
+
+                    b.ToTable("bookings", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_bookings_collateral", "[collateral_acknowledged] = 1");
+
+                            t.HasCheckConstraint("CK_bookings_currency", "[currency] = 'VND'");
+
+                            t.HasCheckConstraint("CK_bookings_money", "[unit_rate] >= 0 AND [base_rental_fee] >= 0 AND [discount_amount] >= 0 AND [total_rental_fee] >= 0 AND [advance_payment_amount] >= 0 AND [remaining_rental_fee] >= 0 AND [admin_subsidy_amount] >= 0 AND [owner_discount_amount] >= 0 AND [owner_rental_entitlement] >= 0 AND [total_rental_fee] = [base_rental_fee] - [discount_amount] AND [advance_payment_amount] + [remaining_rental_fee] = [total_rental_fee] AND [owner_rental_entitlement] = [total_rental_fee] + [admin_subsidy_amount] AND [discount_amount] = [admin_subsidy_amount] + [owner_discount_amount]");
+
+                            t.HasCheckConstraint("CK_bookings_party", "[renter_id] <> [owner_id]");
+
+                            t.HasCheckConstraint("CK_bookings_period", "[scheduled_start_at] < [scheduled_end_at] AND [duration_minutes] BETWEEN 120 AND 43200");
+
+                            t.HasCheckConstraint("CK_bookings_state", "[state_version] >= 1 AND [booking_status] IN ('PENDING','ACCEPTED','CONFIRMED','IN_PROGRESS','COMPLETED','REJECTED','CANCELLED','EXPIRED')");
+
+                            t.HasCheckConstraint("CK_bookings_units", "[billable_units] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.ReviewHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("nvarchar(48)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("AfterJson")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("after_json");
+
+                    b.Property<string>("BeforeJson")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("before_json");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<Guid?>("ReplyId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("reply_id");
+
+                    b.Property<Guid>("ReviewId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("review_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("ReplyId");
+
+                    b.HasIndex("ReviewId");
+
+                    b.ToTable("review_history", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.VehicleReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("HiddenReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("hidden_reason");
+
+                    b.Property<string>("ModerationStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("moderation_status");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("owner_id");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("int")
+                        .HasColumnName("rating");
+
+                    b.Property<Guid>("RenterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("renter_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_id");
+
+                    b.Property<Guid>("VehicleIdentityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_identity_id");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("RenterId");
+
+                    b.HasIndex("VehicleIdentityId");
+
+                    b.ToTable("vehicle_reviews", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_vehicle_reviews_rating", "[rating] BETWEEN 1 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.VehicleReviewReply", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Comment")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("HiddenReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("hidden_reason");
+
+                    b.Property<string>("ModerationStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("moderation_status");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("owner_id");
+
+                    b.Property<Guid>("ReviewId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("review_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("ReviewId")
+                        .IsUnique();
+
+                    b.ToTable("vehicle_review_replies", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.VehicleSafetyBlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("BlockedFromAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("blocked_from_at");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<Guid?>("ExceptionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("exception_id");
+
+                    b.Property<DateTimeOffset?>("KnownSafeAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("known_safe_at");
+
+                    b.Property<string>("ReleaseReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("release_reason");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("released_at");
+
+                    b.Property<Guid?>("ReleasedById")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("released_by_id");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_id");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique()
+                        .HasFilter("[released_at] IS NULL");
+
+                    b.HasIndex("ExceptionId");
+
+                    b.HasIndex("ReleasedById");
+
+                    b.HasIndex("VehicleId", "ReleasedAt");
+
+                    b.ToTable("vehicle_safety_blocks", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_safety_block_release", "([released_at] IS NULL AND [known_safe_at] IS NULL AND [released_by_id] IS NULL AND [release_reason] IS NULL) OR ([released_at] IS NOT NULL AND [known_safe_at] IS NOT NULL AND [released_by_id] IS NOT NULL AND [release_reason] IS NOT NULL AND [known_safe_at] <= [released_at])");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.CancellationSettlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<long>("CancellationFeeAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cancellation_fee_amount");
+
+                    b.Property<Guid>("CancellationId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("cancellation_id");
+
+                    b.Property<long>("EligibleAdvanceAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("eligible_advance_amount");
+
+                    b.Property<long>("OrdinaryRefundAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("ordinary_refund_amount");
+
+                    b.Property<bool>("ReconciliationPending")
+                        .HasColumnType("bit")
+                        .HasColumnName("reconciliation_pending");
+
+                    b.Property<DateTimeOffset?>("SettledAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("settled_at");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("CancellationId")
+                        .IsUnique();
+
+                    b.HasIndex("ReconciliationPending");
+
+                    b.ToTable("cancellation_settlements", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.OwnerSettlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("owner_id");
+
+                    b.Property<DateTimeOffset?>("RecognizedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("recognized_at");
+
+                    b.Property<string>("SettlementStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("settlement_status");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("SettlementStatus");
+
+                    b.ToTable("owner_settlements", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_owner_settlements_status", "[settlement_status] IN ('PENDING','SETTLED_SIMULATED','REVERSED_SIMULATED')");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.OwnerSettlementEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<string>("EntryKind")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("entry_kind");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("owner_id");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<Guid?>("ReversedEntryId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("reversed_entry_id");
+
+                    b.Property<Guid>("SettlementId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("settlement_id");
+
+                    b.Property<Guid>("SourceEventId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("source_event_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("RecordedAt");
+
+                    b.HasIndex("SettlementId");
+
+                    b.HasIndex(new[] { "ReversedEntryId" }, "UX_owner_settlement_entries_reversed_entry")
+                        .IsUnique()
+                        .HasFilter("[reversed_entry_id] IS NOT NULL");
+
+                    b.HasIndex(new[] { "SourceEventId", "EntryKind", "ReversedEntryId" }, "UX_owner_settlement_entries_source_kind_reversed")
+                        .IsUnique()
+                        .HasFilter("[reversed_entry_id] IS NOT NULL");
+
+                    b.ToTable("owner_settlement_entries", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_owner_settlement_entries_kind", "[entry_kind] IN ('CUSTOMER_RENTAL','ADMIN_SUBSIDY','CANCELLATION_FEE','REVERSAL')");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.PaymentApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("decided_at");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("decision");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("payment_id");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("transaction_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("TransactionId")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "PaymentId" }, "IX_payment_applications_payment_id");
+
+                    b.HasIndex(new[] { "PaymentId" }, "UX_payment_applications_payment_id_eligible")
+                        .IsUnique()
+                        .HasFilter("[decision] IN ('APPLY','RECONCILE_CANCELLATION')");
+
+                    b.ToTable("payment_applications", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_payment_applications_decision", "[decision] IN ('APPLY','IGNORE_REPEAT','REFUND_UNAPPLIED','RECONCILE_CANCELLATION')");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.PaymentAuditHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("nvarchar(48)")
+                        .HasColumnName("entity_type");
+
+                    b.Property<string>("NewStatus")
+                        .HasMaxLength(48)
+                        .HasColumnType("nvarchar(48)")
+                        .HasColumnName("new_status");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasMaxLength(48)
+                        .HasColumnType("nvarchar(48)")
+                        .HasColumnName("previous_status");
+
+                    b.Property<string>("ReasonCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<string>("SanitizedJson")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("sanitized_json");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("nvarchar(48)")
+                        .HasColumnName("source");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("RecordedAt");
+
+                    b.HasIndex("EntityType", "EntityId");
+
+                    b.ToTable("payment_audit_history", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.PaymentRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<long>("AppliedAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("applied_amount");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("closed_at");
+
+                    b.Property<long>("ExpectedAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("expected_amount");
+
+                    b.Property<DateTimeOffset?>("PaidAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("paid_at");
+
+                    b.Property<string>("PaymentKind")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("payment_kind");
+
+                    b.Property<string>("PaymentRecordStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("payment_record_status");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaymentRecordStatus");
+
+                    b.HasIndex("BookingId", "PaymentKind")
+                        .IsUnique();
+
+                    b.ToTable("payments", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_payments_kind", "[payment_kind] IN ('ADVANCE','REMAINING')");
+
+                            t.HasCheckConstraint("CK_payments_status", "[payment_record_status] IN ('UNPAID','PENDING','PAID','CLOSED','PARTIALLY_REFUNDED','REFUNDED')");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.PaymentSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<DateTimeOffset?>("CashDueAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("cash_due_at");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("ExpectedAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("expected_amount");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("MerchantReference")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("merchant_reference");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("payment_id");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("payment_method");
+
+                    b.Property<string>("SessionStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("session_status");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("MerchantReference")
+                        .IsUnique();
+
+                    b.HasIndex("SessionStatus");
+
+                    b.HasIndex(new[] { "PaymentId" }, "IX_payment_sessions_payment_id");
+
+                    b.HasIndex(new[] { "PaymentId" }, "UX_payment_sessions_payment_id_active")
+                        .IsUnique()
+                        .HasFilter("[session_status] IN ('PENDING','UNKNOWN')");
+
+                    b.ToTable("payment_sessions", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_payment_sessions_method", "[payment_method] IN ('VNPAY','CASH_SIMULATED')");
+
+                            t.HasCheckConstraint("CK_payment_sessions_status", "[session_status] IN ('PENDING','SUCCEEDED','FAILED','EXPIRED','CLOSED','UNKNOWN')");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.PaymentTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("ApplicationStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("application_status");
+
+                    b.Property<DateTimeOffset?>("AppliedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("applied_at");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<DateTimeOffset?>("CallbackReceivedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("callback_received_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("varchar(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("GatewayPaidAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("gateway_paid_at");
+
+                    b.Property<string>("GatewayReference")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("gateway_reference");
+
+                    b.Property<bool>("IsSimulated")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_simulated");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("payment_id");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("payment_method");
+
+                    b.Property<string>("ReasonCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("session_id");
+
+                    b.Property<string>("TransactionStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("transaction_status");
+
+                    b.Property<DateTimeOffset?>("VerifiedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("verified_at");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("PaymentId");
+
+                    b.HasIndex("SessionId");
+
+                    b.HasIndex("TransactionStatus");
+
+                    b.HasIndex(new[] { "PaymentMethod", "GatewayReference" }, "UX_payment_transactions_method_reference_success")
+                        .IsUnique()
+                        .HasFilter("[gateway_reference] IS NOT NULL AND [transaction_status] IN ('VERIFIED_SUCCESS','LATE_SUCCESS','DUPLICATE_SUCCESS')");
+
+                    b.ToTable("payment_transactions", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_payment_transactions_application", "[application_status] IN ('PENDING_APPLICATION','APPLIED','CANCELLATION_ONLY','UNAPPLIED')");
+
+                            t.HasCheckConstraint("CK_payment_transactions_method", "[payment_method] IN ('VNPAY','CASH_SIMULATED')");
+
+                            t.HasCheckConstraint("CK_payment_transactions_status", "[transaction_status] IN ('VERIFIED_SUCCESS','FAILED','UNKNOWN','LATE_SUCCESS','DUPLICATE_SUCCESS')");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.Refund", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<Guid?>("CancellationId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("cancellation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ProviderRef")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("provider_ref");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("RefundMethod")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("refund_method");
+
+                    b.Property<string>("RefundPurpose")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("refund_purpose");
+
+                    b.Property<string>("RefundStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("refund_status");
+
+                    b.Property<DateTimeOffset?>("RefundedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("refunded_at");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("transaction_id");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("CancellationId");
+
+                    b.HasIndex("RefundStatus");
+
+                    b.HasIndex("TransactionId");
+
+                    b.HasIndex(new[] { "ProviderRef" }, "UX_refunds_provider_ref")
+                        .IsUnique()
+                        .HasFilter("[provider_ref] IS NOT NULL");
+
+                    b.ToTable("refunds", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_refunds_method", "[refund_method] IN ('VNPAY','CASH_SIMULATED')");
+
+                            t.HasCheckConstraint("CK_refunds_purpose", "[refund_purpose] IN ('CANCELLATION','LATE_SUCCESS','DUPLICATE','NO_TRIP_CORRECTION')");
+
+                            t.HasCheckConstraint("CK_refunds_status", "[refund_status] IN ('PENDING','SUCCEEDED','FAILED','UNKNOWN')");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.RefundAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AttemptNumber")
+                        .HasColumnType("int")
+                        .HasColumnName("attempt_number");
+
+                    b.Property<string>("AttemptStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("attempt_status");
+
+                    b.Property<string>("ProviderRequestRef")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("provider_request_ref");
+
+                    b.Property<Guid>("RefundId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("refund_id");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("requested_at");
+
+                    b.Property<DateTimeOffset?>("RespondedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("responded_at");
+
+                    b.Property<string>("SanitizedResultJson")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("sanitized_result_json");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProviderRequestRef")
+                        .IsUnique();
+
+                    b.HasIndex("RefundId", "AttemptNumber")
+                        .IsUnique();
+
+                    b.ToTable("refund_attempts", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_refund_attempts_status", "[attempt_status] IN ('PENDING','SUCCEEDED','FAILED','UNKNOWN')");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.RentalQuote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<long>("AdminSubsidyAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("admin_subsidy_amount");
+
+                    b.Property<long>("AdvancePaymentAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("advance_payment_amount");
+
+                    b.Property<long>("BaseRentalFee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("base_rental_fee");
+
+                    b.Property<int>("BillableUnits")
+                        .HasColumnType("int")
+                        .HasColumnName("billable_units");
+
+                    b.Property<string>("BillingPolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("billing_policy_version");
+
+                    b.Property<string>("CancellationPolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("cancellation_policy_version");
+
+                    b.Property<string>("CollateralPolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("collateral_policy_version");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("varchar(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<long>("DiscountAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("discount_amount");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("int")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("FundingSource")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("funding_source");
+
+                    b.Property<long>("OwnerDiscountAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("owner_discount_amount");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("owner_id");
+
+                    b.Property<long>("OwnerRentalEntitlement")
+                        .HasColumnType("bigint")
+                        .HasColumnName("owner_rental_entitlement");
+
+                    b.Property<int>("PriceVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("price_version");
+
+                    b.Property<string>("PricingMode")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("pricing_mode");
+
+                    b.Property<string>("PromotionCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("promotion_code");
+
+                    b.Property<Guid?>("PromotionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("promotion_id");
+
+                    b.Property<int?>("PromotionVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("promotion_version");
+
+                    b.Property<long>("RemainingRentalFee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("remaining_rental_fee");
+
+                    b.Property<Guid>("RenterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("renter_id");
+
+                    b.Property<DateTimeOffset>("ScheduledEndAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("scheduled_end_at");
+
+                    b.Property<DateTimeOffset>("ScheduledStartAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("scheduled_start_at");
+
+                    b.Property<long>("TotalRentalFee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_rental_fee");
+
+                    b.Property<long>("UnitRate")
+                        .HasColumnType("bigint")
+                        .HasColumnName("unit_rate");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("RenterId");
+
+                    b.HasIndex("VehicleId");
+
+                    b.ToTable("rental_quotes", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_rental_quotes_funding_source", "[funding_source] IN ('NONE','OWNER','ADMIN')");
+
+                            t.HasCheckConstraint("CK_rental_quotes_pricing_mode", "[pricing_mode] IN ('HOURLY','DAILY')");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Promotion.Domain.PromotionDefinition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("creator_id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("description");
+
+                    b.Property<long>("DiscountAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("discount_amount");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("ends_at");
+
+                    b.Property<string>("FundingSource")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("funding_source");
+
+                    b.Property<int>("MaxRedemptions")
+                        .HasColumnType("int")
+                        .HasColumnName("max_redemptions");
+
+                    b.Property<long>("MaximumFundingExposure")
+                        .HasColumnType("bigint")
+                        .HasColumnName("maximum_funding_exposure");
+
+                    b.Property<int?>("MinBillableDays")
+                        .HasColumnType("int")
+                        .HasColumnName("min_billable_days");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("normalized_code");
+
+                    b.Property<Guid?>("OwnerId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("owner_id");
+
+                    b.Property<int>("PerAccountLimit")
+                        .HasColumnType("int")
+                        .HasColumnName("per_account_limit");
+
+                    b.Property<string>("PriorStatus")
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("prior_status");
+
+                    b.Property<int>("PromotionVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("promotion_version");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("promotion_scope");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("promotion_status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("updated_at");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatorId");
+
+                    b.HasIndex("NormalizedCode")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerId", "Status");
+
+                    b.HasIndex("Status", "StartsAt", "EndsAt");
+
+                    b.ToTable("promotions", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_promotions_dates", "ends_at > starts_at AND promotion_version >= 1");
+
+                            t.HasCheckConstraint("CK_promotions_exposure", "maximum_funding_exposure = discount_amount * CAST(max_redemptions AS bigint)");
+
+                            t.HasCheckConstraint("CK_promotions_funding", "(funding_source = 'OWNER' AND owner_id IS NOT NULL AND owner_id = creator_id AND promotion_scope IN ('ALL_OWNER_VEHICLES','SELECTED_VEHICLES')) OR (funding_source = 'ADMIN' AND owner_id IS NULL AND promotion_scope IN ('ALL_PLATFORM','SELECTED_VEHICLES'))");
+
+                            t.HasCheckConstraint("CK_promotions_limits", "discount_amount > 0 AND max_redemptions BETWEEN 1 AND 100000 AND per_account_limit BETWEEN 1 AND max_redemptions AND (min_billable_days IS NULL OR min_billable_days >= 1)");
+
+                            t.HasCheckConstraint("CK_promotions_status", "promotion_status IN ('DRAFT','ACTIVE','INACTIVE','SUSPENDED','DELETED') AND ((promotion_status = 'DELETED' AND deleted_at IS NOT NULL) OR (promotion_status <> 'DELETED' AND deleted_at IS NULL)) AND ((promotion_status = 'SUSPENDED' AND prior_status IS NOT NULL AND prior_status IN ('ACTIVE','INACTIVE')) OR (promotion_status <> 'SUSPENDED' AND prior_status IS NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Promotion.Domain.PromotionRedemption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("booking_id");
+
+                    b.Property<string>("CodeSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("code_snapshot");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<long>("DiscountAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("discount_amount");
+
+                    b.Property<Guid?>("FundingOwnerId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("funding_owner_id");
+
+                    b.Property<string>("FundingSource")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("funding_source");
+
+                    b.Property<Guid>("PromotionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("promotion_id");
+
+                    b.Property<int>("PromotionVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("promotion_version");
+
+                    b.Property<string>("RedemptionStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("redemption_status");
+
+                    b.Property<string>("ReleaseReason")
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("release_reason");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("released_at");
+
+                    b.Property<Guid>("RenterId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("renter_id");
+
+                    b.Property<DateTimeOffset>("ReservedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("reserved_at");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_id");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique();
+
+                    b.HasIndex("FundingOwnerId");
+
+                    b.HasIndex("RenterId");
+
+                    b.HasIndex("PromotionId", "RedemptionStatus");
+
+                    b.HasIndex("PromotionId", "RenterId", "RedemptionStatus");
+
+                    b.ToTable("promotion_redemptions", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Promotion.Domain.PromotionRedemptionHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("new_status");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("previous_status");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<Guid>("RedemptionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("redemption_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RedemptionId");
+
+                    b.ToTable("promotion_redemption_history", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Promotion.Domain.PromotionVehicle", b =>
+                {
+                    b.Property<Guid>("PromotionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("promotion_id");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("PromotionId", "VehicleId");
+
+                    b.HasIndex("VehicleId");
+
+                    b.ToTable("promotion_vehicles", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Vehicle.Domain.VehicleDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DocumentStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("document_status");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("document_type");
+
+                    b.Property<int>("DocumentVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("document_version");
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date")
+                        .HasColumnName("expires_on");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("file_id");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_current");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedById")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("reviewed_by_id");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("uploaded_at");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_id");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FileId");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.HasIndex("VehicleId", "DocumentType")
+                        .IsUnique()
+                        .HasFilter("[is_current] = 1");
+
+                    b.HasIndex("VehicleId", "DocumentType", "DocumentVersion")
+                        .IsUnique();
+
+                    b.ToTable("vehicle_documents", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_vehicle_doc_version", "[document_version] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Vehicle.Domain.VehicleIdentity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("PhysicalIdentityReference")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("physical_identity_reference");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PhysicalIdentityReference")
+                        .IsUnique();
+
+                    b.ToTable("vehicle_identities", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Vehicle.Domain.VehicleImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("file_id");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_primary");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int")
+                        .HasColumnName("sort_order");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_id");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FileId");
+
+                    b.HasIndex("VehicleId")
+                        .IsUnique()
+                        .HasFilter("[is_primary] = 1 AND [deleted_at] IS NULL");
+
+                    b.ToTable("vehicle_images", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Vehicle.Domain.VehicleListing", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ApprovalReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("approval_reason");
+
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("approval_status");
+
+                    b.Property<string>("Brand")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("brand");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("DailyRate")
+                        .HasColumnType("bigint")
+                        .HasColumnName("daily_rate");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("DistrictName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("district_name");
+
+                    b.Property<string>("FuelType")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("fuel_type");
+
+                    b.Property<long>("HourlyRate")
+                        .HasColumnType("bigint")
+                        .HasColumnName("hourly_rate");
+
+                    b.Property<bool>("InspectionRequired")
+                        .HasColumnType("bit")
+                        .HasColumnName("inspection_required");
+
+                    b.Property<string>("LicensePlate")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)")
+                        .HasColumnName("license_plate");
+
+                    b.Property<string>("ListingStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("listing_status");
+
+                    b.Property<int>("ManufactureYear")
+                        .HasColumnType("int")
+                        .HasColumnName("manufacture_year");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("model");
+
+                    b.Property<string>("NormalizedLicensePlate")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)")
+                        .HasColumnName("normalized_license_plate");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("PickupAddress")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)")
+                        .HasColumnName("pickup_address");
+
+                    b.Property<int>("PriceVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("price_version");
+
+                    b.Property<string>("PriorListingStatus")
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("prior_listing_status");
+
+                    b.Property<string>("ProvinceCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("province_code");
+
+                    b.Property<bool>("PublishOnApproval")
+                        .HasColumnType("bit")
+                        .HasColumnName("publish_on_approval");
+
+                    b.Property<int>("SeatingCapacity")
+                        .HasColumnType("int")
+                        .HasColumnName("seating_capacity");
+
+                    b.Property<string>("TransmissionType")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("transmission_type");
+
+                    b.Property<Guid>("VehicleIdentityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_identity_id");
+
+                    b.Property<string>("VehicleType")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("vehicle_type");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedLicensePlate")
+                        .IsUnique()
+                        .HasFilter("[deleted_at] IS NULL");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("VehicleIdentityId")
+                        .IsUnique()
+                        .HasFilter("[deleted_at] IS NULL");
+
+                    b.HasIndex("ApprovalStatus", "ListingStatus", "ProvinceCode");
+
+                    b.ToTable("vehicles", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_vehicle_active", "[listing_status] <> 'ACTIVE' OR [approval_status] = 'APPROVED'");
+
+                            t.HasCheckConstraint("CK_vehicle_deleted", "([listing_status] = 'DELETED' AND [deleted_at] IS NOT NULL) OR ([listing_status] <> 'DELETED' AND [deleted_at] IS NULL)");
+
+                            t.HasCheckConstraint("CK_vehicle_rates", "[hourly_rate] > 0 AND [daily_rate] > 0 AND [price_version] > 0");
+
+                            t.HasCheckConstraint("CK_vehicle_seats", "[seating_capacity] BETWEEN 2 AND 9");
+                        });
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Vehicle.Domain.VehicleListingHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("approval_status");
+
+                    b.Property<DateTimeOffset>("EffectiveAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("effective_at");
+
+                    b.Property<bool>("IsDocumentEligible")
+                        .HasColumnType("bit")
+                        .HasColumnName("is_document_eligible");
+
+                    b.Property<string>("ListingStatus")
+                        .IsRequired()
+                        .HasColumnType("varchar(48)")
+                        .HasColumnName("listing_status");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("VehicleId");
+
+                    b.ToTable("vehicle_listing_history", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Vehicle.Domain.VehicleOwnershipHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("EndAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("end_at");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("owner_id");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<DateTimeOffset>("StartAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("start_at");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_id");
+
+                    b.Property<Guid>("VehicleIdentityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_identity_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("VehicleId");
+
+                    b.HasIndex("VehicleIdentityId")
+                        .IsUnique()
+                        .HasFilter("[end_at] IS NULL");
+
+                    b.ToTable("vehicle_ownership_history", "dbo");
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Vehicle.Domain.VehicleUnavailablePeriod", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset>("EndAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("end_at");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("StartAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("start_at");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("vehicle_id");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VehicleId", "StartAt", "EndAt");
+
+                    b.ToTable("vehicle_unavailable_periods", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_vehicle_period", "[end_at] > [start_at]");
+                        });
                 });
 
             modelBuilder.Entity("CarRental.Api.Shared.Persistence.AuditLog", b =>
@@ -797,6 +3423,29 @@ namespace CarRental.Api.Shared.Persistence.Migrations
                     b.ToTable("account_tokens", "dbo");
                 });
 
+            modelBuilder.Entity("CarRental.Api.Modules.Account.Domain.AccountActionToken", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Account.Domain.AccountStatusHistory", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
             modelBuilder.Entity("CarRental.Api.Modules.Account.Domain.AuthSession", b =>
                 {
                     b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
@@ -809,6 +3458,531 @@ namespace CarRental.Api.Shared.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ReplacedBySessionId")
                         .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Account.Domain.IdentityDocument", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Shared.Persistence.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Account.Domain.OwnerApplication", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.BookingCancellation", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.BookingException", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ResolvedById")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.BookingExceptionReport", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.BookingException", null)
+                        .WithMany()
+                        .HasForeignKey("ExceptionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.BookingReservation", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.BookingStatusHistory", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.RentalBooking", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Promotion.Domain.PromotionDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RenterId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.ReviewHistory", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.VehicleReviewReply", null)
+                        .WithMany()
+                        .HasForeignKey("ReplyId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.VehicleReview", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.VehicleReview", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RenterId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.VehicleReviewReply", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.VehicleReview", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Booking.Domain.VehicleSafetyBlock", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.BookingException", null)
+                        .WithMany()
+                        .HasForeignKey("ExceptionId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReleasedById")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.CancellationSettlement", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.BookingCancellation", null)
+                        .WithMany()
+                        .HasForeignKey("CancellationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.OwnerSettlement", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.OwnerSettlementEntry", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Payment.Domain.OwnerSettlementEntry", null)
+                        .WithMany()
+                        .HasForeignKey("ReversedEntryId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CarRental.Api.Modules.Payment.Domain.OwnerSettlement", null)
+                        .WithMany()
+                        .HasForeignKey("SettlementId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.PaymentApplication", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Payment.Domain.PaymentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Payment.Domain.PaymentTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.PaymentAuditHistory", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.PaymentRecord", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.PaymentSession", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Payment.Domain.PaymentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.PaymentTransaction", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Payment.Domain.PaymentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Payment.Domain.PaymentSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.Refund", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.BookingCancellation", null)
+                        .WithMany()
+                        .HasForeignKey("CancellationId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CarRental.Api.Modules.Payment.Domain.PaymentTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.RefundAttempt", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Payment.Domain.Refund", null)
+                        .WithMany()
+                        .HasForeignKey("RefundId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Payment.Domain.RentalQuote", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RenterId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Promotion.Domain.PromotionDefinition", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Promotion.Domain.PromotionRedemption", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Booking.Domain.RentalBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("FundingOwnerId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CarRental.Api.Modules.Promotion.Domain.PromotionDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RenterId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Promotion.Domain.PromotionRedemptionHistory", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Promotion.Domain.PromotionRedemption", null)
+                        .WithMany()
+                        .HasForeignKey("RedemptionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Promotion.Domain.PromotionVehicle", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Promotion.Domain.PromotionDefinition", null)
+                        .WithMany("Vehicles")
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Vehicle.Domain.VehicleDocument", b =>
+                {
+                    b.HasOne("CarRental.Api.Shared.Persistence.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CarRental.Api.Modules.Vehicle.Domain.VehicleListing", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Vehicle.Domain.VehicleImage", b =>
+                {
+                    b.HasOne("CarRental.Api.Shared.Persistence.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Vehicle.Domain.VehicleListing", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Vehicle.Domain.VehicleListing", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Vehicle.Domain.VehicleIdentity", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleIdentityId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Vehicle.Domain.VehicleListingHistory", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CarRental.Api.Modules.Vehicle.Domain.VehicleListing", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Vehicle.Domain.VehicleOwnershipHistory", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Account.Domain.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Vehicle.Domain.VehicleListing", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CarRental.Api.Modules.Vehicle.Domain.VehicleIdentity", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleIdentityId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Vehicle.Domain.VehicleUnavailablePeriod", b =>
+                {
+                    b.HasOne("CarRental.Api.Modules.Vehicle.Domain.VehicleListing", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CarRental.Api.Shared.Persistence.AuditLog", b =>
@@ -894,6 +4068,11 @@ namespace CarRental.Api.Shared.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CarRental.Api.Modules.Promotion.Domain.PromotionDefinition", b =>
+                {
+                    b.Navigation("Vehicles");
                 });
 #pragma warning restore 612, 618
         }

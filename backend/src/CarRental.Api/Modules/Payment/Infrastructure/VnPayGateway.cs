@@ -26,6 +26,7 @@ public sealed class VnPayGateway(IOptions<VnPayOptions> options, HttpClient http
         {
             ["vnp_Version"] = "2.1.0",
             ["vnp_Command"] = "pay",
+            ["vnp_BankCode"] = "NCB",
             ["vnp_TmnCode"] = _options.TmnCode,
             // The gateway expects the amount multiplied by 100.
             ["vnp_Amount"] = checked(request.Amount * 100).ToString(CultureInfo.InvariantCulture),

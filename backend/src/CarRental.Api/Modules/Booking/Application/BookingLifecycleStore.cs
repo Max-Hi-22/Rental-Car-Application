@@ -29,6 +29,8 @@ public sealed class BookingLifecycleStore(AppDbContext db, ISharedLock locks, IV
             throw new BookingRequestException("BOOKING_CHANGED", 409);
         return b;
     }
+    public Task<bool> HasOtherActiveTripAsync(RentalBooking b, CancellationToken ct) =>
+        db.Set<RentalBooking>().AsNoTracking().AnyAsync(TripReturnPolicy.OtherActiveTrip(b.Id, b.VehicleIdentityId), ct);
     public Task<bool> BlockedAsync(Guid id, CancellationToken ct) => db.Set<BookingException>().AnyAsync(x => x.BookingId == id && x.ExceptionStatus == BookingExceptionStatus.Open && x.IsBlocking, ct);
     public Task<BookingReservation?> ReservationAsync(Guid id, CancellationToken ct) => db.Set<BookingReservation>().SingleOrDefaultAsync(x => x.BookingId == id, ct);
     public static void Release(BookingReservation? r, DateTimeOffset now)

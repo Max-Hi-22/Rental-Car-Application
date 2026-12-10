@@ -17,7 +17,11 @@ public static class GlobalExceptionHandler
         var business = exception as BusinessException;
         var status = business?.Status ?? StatusCodes.Status500InternalServerError;
         var code = business?.Code ?? ErrorCodes.UnexpectedError;
-        var message = status switch
+        var message = code == "VEHICLE_SCHEDULE_CONFLICT" && status == 409
+            ? "Khung giờ đã chọn bị trùng với lịch bận của xe. Vui lòng chọn thời gian khác."
+            : code == "VEHICLE_INCOMPLETE" && status == 409
+            ? "Hồ sơ xe chưa đầy đủ hoặc giấy tờ không hợp lệ. Vui lòng kiểm tra ảnh và giấy tờ phương tiện."
+            : status switch
         {
             400 => "Dữ liệu không hợp lệ.",
             401 => "Vui lòng đăng nhập.",

@@ -33,7 +33,7 @@ public sealed class BookingExceptionConfiguration : IEntityTypeConfiguration<Boo
         e.ToTable("booking_exceptions", t =>
         {
             t.HasCheckConstraint("CK_booking_exception_status", "[exception_status] IN ('OPEN','RESOLVED','DISMISSED')");
-            t.HasCheckConstraint("CK_booking_exception_type", "[exception_type] IN ('RENTER_NO_SHOW','OWNER_NO_SHOW','VEHICLE_MISMATCH','COLLATERAL_UNAVAILABLE','VEHICLE_UNAVAILABLE','ELIGIBILITY_FAILED','TRIP_OVERDUE','TRIP_EARLY_END','FALSE_TRIP_STATUS','OTHER')");
+            t.HasCheckConstraint("CK_booking_exception_type", "[exception_type] IN ('RENTER_NO_SHOW','OWNER_NO_SHOW','VEHICLE_MISMATCH','COLLATERAL_UNAVAILABLE','VEHICLE_UNAVAILABLE','ELIGIBILITY_FAILED','TRIP_OVERDUE','TRIP_EARLY_END','FALSE_TRIP_STATUS','OTHER','VEHICLE_DAMAGE','COLLATERAL_NOT_RETURNED')");
         }); e.HasKey(x => x.Id);
         e.Property(x => x.Id).HasColumnName("id");
         e.Property(x => x.BookingId).HasColumnName("booking_id");

@@ -11,8 +11,8 @@ namespace CarRental.Api.Modules.Vehicle.Application;
 public sealed record VehicleImageDto(Guid ImageId, Guid FileId, bool IsPrimary, int SortOrder, string Url, string Version);
 public sealed record OwnerVehicleDto(Guid VehicleId, Guid VehicleIdentityId, Guid OwnerId, VehicleUpsertRequest Information,
     ApprovalStatus ApprovalStatus, ListingStatus ListingStatus, string? ApprovalReason, int PriceVersion,
-    IReadOnlyList<VehicleImageDto> Images, IReadOnlyList<VehicleDocumentDto> Documents, string Version);
-public sealed record VehicleDetailDto(VehicleSummaryDto Summary, FuelType FuelType, string Description, IReadOnlyList<VehicleImageDto> Images);
+    IReadOnlyList<VehicleImageDto> Images, IReadOnlyList<VehicleDocumentDto> Documents, string Version, IReadOnlyList<string> SubmissionIssues);
+public sealed record VehicleDetailDto(VehicleSummaryDto Summary, FuelType FuelType, string Description, IReadOnlyList<VehicleImageDto> Images, string OwnerDisplayName);
 public sealed record VehiclePeriodRequest(DateTimeOffset StartAt, DateTimeOffset EndAt, string? Reason, string? Version);
 public sealed record VehicleDocumentDecision(Guid DocumentId, string Version, string Decision, string? Reason);
 public sealed record VehicleReviewRequest(string Decision, string? Reason, IReadOnlyList<VehicleDocumentDecision> DocumentDecisions,
@@ -51,8 +51,8 @@ public sealed class VehicleManagementService(AppDbContext db, IUnitOfWork uow, I
     private async Task<bool> Complete(VehicleListing v, bool approved, CancellationToken ct)
     {
         var images = await db.Set<VehicleImage>().Where(x => x.VehicleId == v.Id && x.DeletedAt == null).ToListAsync(ct);
-        return images.Count is >= 3 and <= 10 && images.Count(x => x.IsPrimary) == 1 &&
-            VehiclePolicy.DocumentsValid(v.InspectionRequired,await reader.Documents(v.Id,ct),clock.UtcNow,approved);
+        return VehiclePolicy.ReviewIssues(images.Count, images.Count(x => x.IsPrimary), v.InspectionRequired,
+            await reader.Documents(v.Id,ct), clock.UtcNow, approved).Length == 0;
     }
     private void History(VehicleListing v, Guid actor, string code, bool documentsValid = false)
     {
@@ -204,7 +204,8 @@ public sealed class VehicleManagementService(AppDbContext db, IUnitOfWork uow, I
         var images=await Images(id,false,ct);var docs=await db.Set<VehicleDocument>().AsNoTracking().Where(x=>x.VehicleId==id).OrderByDescending(x=>x.DocumentVersion).ToListAsync(ct);
         var version=Convert.ToBase64String(v.Version);
         return new(v.Id,v.VehicleIdentityId,v.OwnerId,new(v.LicensePlate,v.Brand,v.Model,v.ManufactureYear,v.VehicleType,v.TransmissionType,v.FuelType,v.SeatingCapacity,v.HourlyRate,v.DailyRate,v.ProvinceCode,v.DistrictName,v.PickupAddress,v.Description,v.InspectionRequired,version),
-            v.ApprovalStatus,v.ListingStatus,v.ApprovalReason,v.PriceVersion,images,docs.Select(DocumentDto).ToArray(),version);
+            v.ApprovalStatus,v.ListingStatus,v.ApprovalReason,v.PriceVersion,images,docs.Select(DocumentDto).ToArray(),version,
+            VehiclePolicy.ReviewIssues(images.Count,images.Count(x=>x.IsPrimary),v.InspectionRequired,docs,clock.UtcNow,false));
     }
     internal static VehicleDocumentDto DocumentDto(VehicleDocument d)=>new(d.Id,d.DocumentType,d.DocumentStatus,d.DocumentVersion,d.ExpiresOn,d.RejectionReason,d.UploadedAt,Convert.ToBase64String(d.Version));
     internal async Task<IReadOnlyList<VehicleImageDto>> Images(Guid id,bool publicView,CancellationToken ct) {

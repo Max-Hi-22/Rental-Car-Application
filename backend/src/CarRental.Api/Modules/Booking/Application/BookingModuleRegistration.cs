@@ -19,6 +19,8 @@ public static class BookingModuleRegistration
         // Payment may not be registered until D integrates; resolve only when dispatch is enabled.
         services.AddScoped<BookingPaymentEventDispatcher>(sp => new BookingPaymentEventDispatcher(sp.GetRequiredService<IPaymentBookingService>()));
         services.AddScoped<BookingScheduledLifecycle>();
+        services.AddScoped<BookingTripSimulation>();
+        services.AddScoped<BookingReturnService>();
         services.AddHostedService<BookingLifecycleWorker>();
         services.AddScoped<BookingReviewService>();
         services.AddScoped<IReviewSummaryReader>(sp => sp.GetRequiredService<BookingReviewService>());

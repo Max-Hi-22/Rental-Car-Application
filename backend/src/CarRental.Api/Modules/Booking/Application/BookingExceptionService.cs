@@ -13,10 +13,10 @@ public sealed record BookingExceptionDto(Guid ExceptionId,Guid BookingId,Excepti
 public static class ExceptionPolicy
 {
  public static bool CanReport(BookingStatus status,DateTimeOffset? completed,DateTimeOffset now)=>status is BookingStatus.Accepted or BookingStatus.Confirmed or BookingStatus.InProgress || status==BookingStatus.Completed&&completed.HasValue&&now>=completed.Value&&now<=completed.Value.AddHours(24);
- public static bool ActorCanReport(ExceptionType type,bool owner,DateTimeOffset now,DateTimeOffset start)=>type switch{ExceptionType.RenterNoShow=>owner&&now>=start,ExceptionType.OwnerNoShow=>!owner&&now>=start,ExceptionType.CollateralUnavailable=>false,ExceptionType.VehicleMismatch=>true,_=>Enum.IsDefined(type)};
+ public static bool ActorCanReport(ExceptionType type,bool owner,DateTimeOffset now,DateTimeOffset start)=>type switch{ExceptionType.RenterNoShow=>owner&&now>=start,ExceptionType.OwnerNoShow=>!owner&&now>=start,ExceptionType.CollateralUnavailable=>false,ExceptionType.CollateralNotReturned=>!owner,ExceptionType.VehicleMismatch=>true,_=>Enum.IsDefined(type)};
  public static string Reason(string? text){var s=text?.Trim();if(s is null||s.Length<10||s.Length>1000)throw new BookingRequestException("INVALID_EXCEPTION_REASON",400);return s;}
 }
-public sealed class BookingExceptionService(AppDbContext db,BookingLifecycleStore store,IUnitOfWork uow,IClock clock)
+public sealed class BookingExceptionService(AppDbContext db,BookingLifecycleStore store,IUnitOfWork uow,IClock clock, IServiceProvider? services = null)
 {
  private async Task<BookingExceptionDto> Read(Guid id,CancellationToken ct){var e=await db.Set<BookingException>().AsNoTracking().SingleAsync(x=>x.Id==id,ct);var reports=await db.Set<BookingExceptionReport>().AsNoTracking().Where(x=>x.ExceptionId==id).OrderBy(x=>x.CreatedAt).ThenBy(x=>x.Id).Select(x=>new ExceptionReportDto(x.Id,x.ReporterId,x.ExceptionType,x.Reason,x.CreatedAt)).ToListAsync(ct);return new(e.Id,e.BookingId,e.ExceptionType,e.ExceptionStatus,e.IsBlocking,e.OpenedAt,e.ResolvedAt,e.Resolution,e.ResolutionReason,Convert.ToBase64String(e.Version),reports,await db.Set<VehicleSafetyBlock>().AnyAsync(x=>x.ExceptionId==e.Id&&x.ReleasedAt==null,ct));}
  public async Task<IReadOnlyList<BookingExceptionDto>> ListAsync(Guid bookingId,Guid actor,bool admin,CancellationToken ct){var b=await store.FindAsync(bookingId,ct);if(!BookingReadPolicy.CanView(b,actor,admin))throw new BookingRequestException("BOOKING_NOT_FOUND",404);var ids=await db.Set<BookingException>().AsNoTracking().Where(x=>x.BookingId==bookingId).OrderByDescending(x=>x.OpenedAt).Select(x=>x.Id).ToListAsync(ct);var result=new List<BookingExceptionDto>();foreach(var id in ids)result.Add(await Read(id,ct));return result;}
@@ -27,9 +27,13 @@ public sealed class BookingExceptionService(AppDbContext db,BookingLifecycleStor
   var id=await uow.ExecuteAsync(async t=>{await store.LockVehicleAsync(candidate,t);await store.LockIdsAsync("booking",[bookingId],t);var b=await store.LoadAsync(candidate,t);var now=clock.UtcNow;
    if(!ExceptionPolicy.CanReport(b.BookingStatus,b.CompletedAt,now)||!ExceptionPolicy.ActorCanReport(request.ExceptionType,actor==b.OwnerId,now,b.ScheduledStartAt)|| request.ExceptionType==ExceptionType.VehicleMismatch && (b.ConfirmedAt is null || now>b.ScheduledStartAt) || request.ExceptionType==ExceptionType.TripEarlyEnd && b.BookingStatus!=BookingStatus.InProgress || request.ExceptionType==ExceptionType.TripOverdue && now<b.ScheduledEndAt)throw new BookingRequestException("EXCEPTION_REPORT_NOT_ALLOWED",409);
    var e=await db.Set<BookingException>().SingleOrDefaultAsync(x=>x.BookingId==bookingId&&x.ExceptionStatus==BookingExceptionStatus.Open,t);
+   if(request.ExceptionType==ExceptionType.VehicleDamage && b.BookingStatus is not (BookingStatus.InProgress or BookingStatus.Completed)) throw new BookingRequestException("EXCEPTION_REPORT_NOT_ALLOWED",409);
+   if(request.ExceptionType==ExceptionType.CollateralNotReturned && b.BookingStatus!=BookingStatus.Completed &&
+       !(b.BookingStatus==BookingStatus.InProgress && (b.ReturnReadyAt.HasValue || now>=b.ScheduledEndAt))) throw new BookingRequestException("EXCEPTION_REPORT_NOT_ALLOWED",409);
    if(exceptionId.HasValue&&(e is null||e.Id!=exceptionId.Value))throw new BookingRequestException("EXCEPTION_NOT_OPEN",409);
    if(e is null){e=new BookingException{Id=Guid.NewGuid(),BookingId=b.Id,ExceptionType=request.ExceptionType,ExceptionStatus=BookingExceptionStatus.Open,IsBlocking=true,OpenedAt=now};db.Set<BookingException>().Add(e);}else e.IsBlocking=true;
-   await store.EnsureSafetyBlockAsync(b,e.Id,now,t);
+   // A collateral-only complaint is financial, not evidence of an unsafe vehicle.
+   if(request.ExceptionType!=ExceptionType.CollateralNotReturned) await store.EnsureSafetyBlockAsync(b,e.Id,now,t);
    db.Set<BookingExceptionReport>().Add(new(){Id=Guid.NewGuid(),ExceptionId=e.Id,ReporterId=actor,ExceptionType=request.ExceptionType,Reason=reason,CreatedAt=now});
    store.Event(b.Id,"BOOKING_EXCEPTION_CHANGED",new{bookingId=b.Id,exceptionId=e.Id,isBlocking=true,resolution=(string?)null,version=b.StateVersion},now);return e.Id;},ct);return await Read(id,ct);
  }
@@ -56,9 +60,18 @@ public sealed class BookingExceptionService(AppDbContext db,BookingLifecycleStor
    if(request.Resolution==ExceptionResolution.CancelRenterFault)throw new BookingRequestException("EXCEPTION_RESOLUTION_NOT_ALLOWED",409);
    // No-trip corrections require Payment's explicit exception estimate contract. Do not guess a fee.
    if(request.Resolution is not (ExceptionResolution.Dismiss or ExceptionResolution.CompleteTrip or ExceptionResolution.ContinueTrip))throw new BookingRequestException("EXCEPTION_FINANCIAL_RESOLUTION_NOT_READY",503);
-   if(request.SafeVehicleAvailable!=true)throw new BookingRequestException("SAFE_AVAILABILITY_NOT_CONFIRMED",409);
+   var collateralOnly=e.ExceptionType==ExceptionType.CollateralNotReturned &&
+       !await db.Set<VehicleSafetyBlock>().AnyAsync(x=>x.ExceptionId==id&&x.ReleasedAt==null,t);
+   if(!collateralOnly && request.SafeVehicleAvailable!=true)throw new BookingRequestException("SAFE_AVAILABILITY_NOT_CONFIRMED",409);
    if(request.Resolution==ExceptionResolution.ContinueTrip && (b.BookingStatus!=BookingStatus.InProgress||now>=b.ScheduledEndAt))throw new BookingRequestException("EXCEPTION_CONTINUE_NOT_ALLOWED",409);
    if(request.Resolution==ExceptionResolution.Dismiss && b.BookingStatus==BookingStatus.InProgress && now>=b.ScheduledEndAt)throw new BookingRequestException("EXCEPTION_END_CONFIRMATION_REQUIRED",409);
+   if(request.Resolution==ExceptionResolution.CompleteTrip && b.TripFlowVersion>=2)
+   {
+    if(b.BookingStatus!=BookingStatus.InProgress) throw new BookingRequestException("EXCEPTION_END_INVALID",409);
+    await store.LockIdsAsync("payment",[b.Id],t);
+    var payment=services?.GetService<IPaymentBookingService>()??throw new BookingRequestException("DEPENDENCY_UNAVAILABLE",503);
+    if(!TripReturnPolicy.FullyPaid(b,await payment.GetPaymentSummaryAsync(b.Id,t))) throw new BookingRequestException("BOOKING_PAYMENT_NOT_ELIGIBLE",409);
+   }
    if(request.Resolution==ExceptionResolution.CompleteTrip){if(b.BookingStatus is not (BookingStatus.Confirmed or BookingStatus.InProgress)||request.KnownTripEndAt is not DateTimeOffset end||end<=b.ScheduledStartAt||end>now||b.StartedAt.HasValue&&end<b.StartedAt.Value)throw new BookingRequestException("EXCEPTION_END_INVALID",409);
     if(b.BookingStatus==BookingStatus.Confirmed){b.StartedAt=b.ScheduledStartAt;store.Transition(b,BookingStatus.InProgress,TransitionSource.AdminException,"ADMIN_CONFIRMED_TRIP",b.ScheduledStartAt,now,actor,reason);}
     b.CompletedAt=end;store.Transition(b,BookingStatus.Completed,TransitionSource.AdminException,"ADMIN_COMPLETED_TRIP",end,now,actor,reason);

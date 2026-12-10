@@ -22,7 +22,7 @@ public sealed class BookingRequestService(AppDbContext db, IServiceProvider serv
         "QUOTE_EXPIRED" => ErrorCodes.QuoteExpired,
         "PROMOTION_NOT_FOUND" or "PROMOTION_EXPIRED" or "PROMOTION_NOT_ELIGIBLE" or
         "PROMOTION_QUOTA_EXHAUSTED" or "PROMOTION_ACCOUNT_LIMIT" or "PROMOTION_CHANGED" or
-        "PROMOTION_INVALID_DISCOUNT" or "VEHICLE_UNAVAILABLE" => code,
+        "PROMOTION_INVALID_DISCOUNT" or "VEHICLE_UNAVAILABLE" or "VEHICLE_SCHEDULE_CONFLICT" => code,
         _ => ErrorCodes.QuoteChanged
     };
     private T Require<T>() where T : class => services.GetService<T>()
