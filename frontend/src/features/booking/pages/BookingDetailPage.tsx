@@ -1,3 +1,5 @@
+import './bookingPages.css'
+import { overallPaymentStatusText } from '../../payment/components/paymentHelpers'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiClientError } from '../../../shared/api/apiClient'
@@ -42,7 +44,7 @@ export function BookingDetailPage({ view }: { view: BookingView }) {
   const reload = useCallback(() => setRevision(n => n + 1), [])
 
   return (
-    <main className="mx-auto max-w-5xl space-y-5 p-6">
+    <main className="mr-bk-page mx-auto max-w-5xl space-y-5 p-6">
       <Link
         className="text-blue-700 underline"
         to={view === 'renter' ? '/my-bookings' : `/${view}/bookings`}
@@ -271,7 +273,7 @@ function DetailContent({
         <QuoteAmounts quote={b.priceSnapshot} />
 
         <p>
-          Trạng thái: {b.paymentSummary.paymentStatus}
+          Trạng thái: {overallPaymentStatusText[b.paymentSummary.paymentStatus] ?? b.paymentSummary.paymentStatus}
         </p>
 
         <p>
@@ -302,7 +304,7 @@ function DetailContent({
 
         {b.paymentSummary.isSimulated && (
           <p className="text-amber-800">
-            Chế độ kiểm thử · Không phát sinh tiền thật.
+            Giao dịch mô phỏng (không thu tiền).
           </p>
         )}
 
@@ -319,7 +321,7 @@ function DetailContent({
       {/* Booking actions */}
       <section className={panel}>
         <h2 className="text-xl font-bold">
-          Thao tác
+          Quản lý chuyến thuê
         </h2>
 
         <ErrorNotice error={error} />
@@ -327,9 +329,9 @@ function DetailContent({
         {renter && (b.allowedActions.includes('DEMO_START_TRIP') ||
           b.allowedActions.includes('DEMO_COMPLETE_TRIP')) && (
           <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
-            <h3 className="font-semibold text-amber-900">Công cụ kiểm thử chuyến thuê</h3>
+            <h3 className="font-semibold text-amber-900">Mô phỏng lịch nhận và trả xe</h3>
             <p className="text-sm text-amber-900">
-              Chỉ dành cho dữ liệu kiểm thử. Lịch đặt xe và khoảng đệm 120 phút không thay đổi.
+              Lịch thuê đã đặt không thay đổi.
             </p>
             {b.allowedActions.includes('DEMO_START_TRIP') && (
               <button className={button} disabled={busy} onClick={async () => {
@@ -516,7 +518,7 @@ function DetailContent({
 
         {!b.allowedActions.length && (
           <p>
-            Không có thao tác chuyển trạng thái trực tiếp.
+            Chuyến thuê hiện không cần xử lý thêm.
           </p>
         )}
       </section>

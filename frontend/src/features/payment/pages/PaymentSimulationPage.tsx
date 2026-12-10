@@ -1,3 +1,4 @@
+import './paymentPages.css'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ErrorState } from '../../../shared/components/ErrorState'
@@ -38,35 +39,31 @@ export function PaymentSimulationPage() {
     } finally { setBusy(false) }
   }
   return (
-    <main className="mx-auto max-w-4xl space-y-4 p-4 sm:p-8">
-      <div className="rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-blue-700 p-6 text-white shadow-lg sm:p-9">
-        <p className="text-xs font-semibold tracking-widest text-blue-200">MRCAR / PAYMENT</p>
-        <h1 className="mt-2 text-3xl font-bold">Thanh toán trực tuyến</h1>
-        <p className="mt-2 text-blue-100">Cổng thanh toán MRcar</p>
-      </div>
-      <section className={panel}>
-        <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900">Chế độ kiểm thử · Không chuyển tiền thật.</p>
+    <main className="mr-pay-page mr-checkout-page">
+      <section className={`${panel} mr-checkout-card`}>
+        <header className="mr-checkout-title"><h1>Thanh toán trực tuyến</h1><span>VNPAY QR</span></header>
+        <p role="note" className="mr-checkout-note rounded-lg border border-amber-200 bg-amber-50 text-sm font-medium text-amber-900">Thanh toán mô phỏng</p>
         {error && <ErrorState message={error} />}
         {!id && <p>Không tìm thấy mã phiên thanh toán.</p>}
         {id && !session && !error && <p role="status">Đang tải phiên thanh toán…</p>}
         {session && !current && <p>Phiên này không hỗ trợ thanh toán QR nội bộ.</p>}
         {current && <>
-          <div className="grid gap-6 sm:grid-cols-2">
-            <div className="flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-center">
+          <div className="mr-checkout-grid">
+            <div className="mr-checkout-qr">
               <h2 className="text-lg font-bold text-slate-900">Quét mã QR</h2>
-              <div className="w-64 max-w-full rounded-xl bg-white p-2 shadow-sm">
+              <div className="mr-checkout-qr-image">
                 <img src="/images/payment/vnpay-qr-test.png" alt="VNPAY QR kiểm thử, không chuyển tiền thật" className="w-full" />
               </div>
             </div>
-            <div className="space-y-4">
+            <div className="mr-checkout-info">
               <p className="text-sm text-slate-600">Số tiền thanh toán</p>
-              <p className="text-3xl font-bold text-blue-700">{formatMoney(current.amount)}</p>
-              <dl className="space-y-3 border-y border-slate-200 py-4 text-sm">
+              <p className="mr-checkout-amount font-bold text-blue-700">{formatMoney(current.amount)}</p>
+              <dl className="mr-checkout-details text-sm">
                 <div><dt className="text-slate-500">Khoản thanh toán</dt><dd className="font-semibold">{paymentKindText[current.paymentKind]}</dd></div>
                 <div><dt className="text-slate-500">Mã phiên</dt><dd className="break-all font-mono text-xs">{current.sessionId}</dd></div>
                 <div><dt className="text-slate-500">Hết hạn</dt><dd>{formatDateTime(current.expiresAt)}</dd></div>
               </dl>
-              <p role="status" className="rounded-xl bg-blue-50 p-3 font-semibold text-blue-900">
+              <p role="status" className="mr-checkout-timer rounded-lg bg-blue-50 font-semibold text-blue-900">
                 {live ? `Thời gian còn lại: ${Math.floor(remaining / 60).toString().padStart(2, '0')}:${(remaining % 60).toString().padStart(2, '0')}` : remaining === 0 && current.sessionStatus === 'PENDING' ? 'Phiên thanh toán đã hết hạn' : sessionStatusText[current.sessionStatus]}
               </p>
               {live && <button type="button" disabled={busy} className={`${button} w-full py-3`} onClick={() => void confirm()}>{busy ? 'Đang xác nhận…' : 'Đã thanh toán'}</button>}

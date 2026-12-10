@@ -1,4 +1,5 @@
 import { Route } from 'react-router-dom'
+import { Guard } from '../account/components/accountUi'
 import { BookingCheckoutPage } from './pages/BookingCheckoutPage'
 import { BookingListPage } from './pages/BookingListPage'
 import { BookingDetailPage } from './pages/BookingDetailPage'
@@ -16,6 +17,6 @@ export const bookingRoutes = <>
   <Route path="admin/bookings/:bookingId" element={<BookingDetailPage key="admin" view="admin"/>}/>
   <Route path="admin/booking-exceptions" element={<BookingAdminExceptionsPage/>}/>
   <Route path="admin/reviews" element={<BookingAdminReviewsPage/>}/>
-  <Route path="owner/promotions/:promotionId/redemptions" element={<PromotionRedemptionsPage key="owner" view="owner"/>}/>
-  <Route path="admin/promotions/:promotionId/redemptions" element={<PromotionRedemptionsPage key="admin" view="admin"/>}/>
+  <Route path="owner/promotions/:promotionId/redemptions" element={<Guard owner><PromotionRedemptionsPage key="owner" view="owner"/></Guard>}/>
+  <Route path="admin/promotions/:promotionId/redemptions" element={<Guard admin><PromotionRedemptionsPage key="admin" view="admin"/></Guard>}/>
 </>

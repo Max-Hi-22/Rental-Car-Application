@@ -37,7 +37,7 @@
 /* Mobile drawer */
 @media (max-width: 899px) {
   .mr-app-shell { --mr-header-height: 64px; }
-  .mr-header-inner { gap: 8px; padding: 8px 12px; }
+  .mr-header-inner { box-sizing: border-box; height: var(--mr-header-height); gap: 8px; padding: 8px 12px; }
   .mr-brand { font-size: 21px; gap: 5px; }
   .mr-brand img { width: 48px; }
   .mr-top-nav { gap: 6px; }
@@ -45,8 +45,20 @@
   .mr-account-chip { padding: 4px; }
   .mr-app-body.has-sidebar, .mr-app-body.has-sidebar.is-expanded { grid-template-columns: minmax(0, 1fr); }
   .mr-global-sidebar { display: none; }
-  .mr-app-body.is-expanded .mr-global-sidebar { display: block; position: fixed; z-index: 45; top: var(--mr-header-height); bottom: 0; left: 0; width: min(260px, 82vw); height: auto; box-shadow: 8px 0 24px #132f4020; }
-  .mr-app-body.is-expanded .mr-sidebar-backdrop { display: block; position: fixed; inset: var(--mr-header-height) 0 0; z-index: 44; background: #132f4066; }
+  .mr-app-body.is-expanded .mr-global-sidebar {
+    display: block; position: fixed; z-index: 45;
+    top: calc(var(--mr-header-height) + 1px); bottom: auto; left: 0;
+    width: min(260px, 82vw); box-sizing: border-box;
+    height: calc(100vh - var(--mr-header-height) - 1px);
+    height: calc(100dvh - var(--mr-header-height) - 1px);
+    min-height: 0; overflow-x: hidden; overflow-y: auto;
+    overscroll-behavior-y: contain; touch-action: pan-y;
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+    box-shadow: 8px 0 24px #132f4020;
+  }
+  .mr-app-shell:has(.mr-app-body.has-sidebar.is-expanded) { overscroll-behavior: none; }
+  html:has(.mr-app-body.has-sidebar.is-expanded) { overflow: hidden; }
+  .mr-app-body.is-expanded .mr-sidebar-backdrop { display: block; position: fixed; inset: calc(var(--mr-header-height) + 1px) 0 0; z-index: 44; background: #132f4066; }
 }
 @media (max-width: 440px) { .mr-brand img { display: none; } .mr-top-nav > div { gap: 4px; } .mr-top-nav a { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { .mr-menu-link, .mr-menu-toggle { transition: none; } }

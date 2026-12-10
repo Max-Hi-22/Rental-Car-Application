@@ -21,7 +21,8 @@ function Profile({data,reload}:{data:AccountProfileDto;reload:()=>void}) {
   const action = useAction()
   const [params] = useSearchParams()
   const selected = params.get('section') ?? 'profile'
-  const activeSection = ['profile', 'security', 'sessions', 'deactivate', 'documents', 'owner'].includes(selected) ? selected : 'profile'
+  const isAdmin = data.effectiveRoles.includes('ADMIN')
+  const activeSection = isAdmin && ['documents', 'owner'].includes(selected) ? 'profile' : ['profile', 'security', 'sessions', 'deactivate', 'documents', 'owner'].includes(selected) ? selected : 'profile'
   const roles = data.effectiveRoles.map(role => roleLabels[role] ?? role).join(' · ')
   const verified = data.verificationStatus === 'VERIFIED'
   // Account sections are selected by the shared sidebar.
@@ -29,12 +30,12 @@ function Profile({data,reload}:{data:AccountProfileDto;reload:()=>void}) {
     <ErrorNotice text={action.error}/>
     <div className="min-w-0 space-y-5">
       {activeSection === 'profile' && <section id="profile" className={`${panel} scroll-mt-4`}>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4"><div><h2 className="text-xl font-semibold">Thông tin cá nhân</h2><p className="mt-1 text-sm text-slate-600">Cập nhật thông tin liên hệ của bạn.</p></div><span className={`rounded-full px-3 py-1 text-xs font-medium ${verified ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>{verificationLabels[data.verificationStatus] ?? data.verificationStatus}</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4"><div><h2 className="text-xl font-semibold">Thông tin cá nhân</h2><p className="mt-1 text-sm text-slate-600">Cập nhật thông tin liên hệ của bạn.</p></div><span className={`rounded-full px-3 py-1 text-xs font-medium ${isAdmin || verified ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>{isAdmin ? 'Quản trị viên' : (verificationLabels[data.verificationStatus] ?? data.verificationStatus)}</span></div>
         <div className="grid gap-3 rounded-lg bg-slate-50 p-4 text-sm sm:grid-cols-2">
           <div className="min-w-0"><p className="text-slate-500">Email</p><p className="mt-1 break-all font-medium">{data.email}</p><p className={`mt-1 text-xs ${data.emailVerified ? 'text-emerald-700' : 'text-amber-700'}`}>{data.emailVerified ? 'Email đã xác minh' : 'Chưa xác minh email'}</p></div>
           <div><p className="text-slate-500">Trạng thái tài khoản</p><p className="mt-1 font-medium">{accountStatusLabels[data.accountStatus] ?? data.accountStatus}</p><p className="mt-1 text-xs text-slate-600">{roles}</p></div>
         </div>
-        {!data.emailVerified && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Bạn vẫn có thể đăng nhập và quản lý hồ sơ. <Link className="font-medium underline" to="/verify-email">Xác minh email</Link> để gửi giấy tờ và đủ điều kiện thuê xe.</div>}
+        {!data.emailVerified && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Bạn vẫn có thể đăng nhập và quản lý hồ sơ. <Link className="font-medium underline" to="/verify-email">Xác minh email</Link>{isAdmin ? '.' : ' để gửi giấy tờ và đủ điều kiện thuê xe.'}</div>}
         <ActionForm label="Lưu hồ sơ" onSubmit={async d=>{const profile=await request<AccountProfileDto>('/account/me','PATCH',{displayName:getText(d,'displayName'),phone:getText(d,'phone')||null,version:data.version});updateAccount(profile);reload()}}><div className="grid gap-4 sm:grid-cols-2"><Input label="Tên hiển thị" name="displayName" initial={data.displayName} maxLength={100}/><Input label="Điện thoại" name="phone" initial={data.phone??''} required={false} maxLength={32}/></div></ActionForm>
         <div className="border-t border-slate-100 pt-4"><button type="button" className={`${secondary} text-sm`} disabled={action.busy} onClick={()=>void action.run(async()=>{updateAccount(await accountApi.me());reload()})}>Cập nhật quyền hiện tại</button></div>
       </section>}

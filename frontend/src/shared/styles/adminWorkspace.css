@@ -1,0 +1,49 @@
+/* Compact administration workspace */
+.mr-admin-workspace { --admin-gap:12px; --admin-control:42px; }
+.mr-admin-workspace.mr-pay-admin,.mr-admin-workspace.mr-admin-booking,.mr-admin-workspace.mr-aa>main { max-width:1440px; padding:clamp(12px,2vw,24px); display:grid; gap:16px; align-content:start; }
+.mr-admin-workspace.mr-aa>main>*,.mr-admin-workspace.mr-pay-admin>*,.mr-admin-workspace.mr-admin-booking>* { margin-block:0!important; min-width:0; }
+.mr-admin-workspace h1 { font-size:clamp(22px,2.2vw,28px); line-height:1.3; }
+.mr-admin-workspace .mr-aa-filter,.mr-admin-workspace .mr-aa-list,.mr-admin-workspace .mr-pay-toolbar { padding:14px; gap:12px; }
+.mr-admin-workspace .mr-aa-filters,.mr-admin-workspace .mr-pay-toolbar { align-items:end; }
+.mr-admin-workspace .mr-aa-search,.mr-admin-workspace .mr-pay-toolbar>label,.mr-admin-workspace .mr-aa-review fieldset>label,.mr-admin-workspace .mr-aa-review fieldset>div.block { display:grid; gap:5px; font-size:13px; line-height:1.4; font-weight:500; color:#526b7a; }
+.mr-admin-workspace .mr-aa-search { height:66px; padding:8px 10px; }
+.mr-admin-workspace .mr-aa-filters .vs-choice-trigger,.mr-admin-workspace .mr-pay-toolbar .vs-choice-trigger { height:66px; min-height:66px; padding:8px 10px; }
+.mr-admin-workspace .mr-pay-toolbar>label { height:66px; }
+.mr-admin-workspace .mr-pay-toolbar>label input { height:42px; }
+.mr-admin-workspace .mr-pay-toolbar .vs-control-label,.mr-admin-workspace .mr-aa-filters .vs-control-label { font-size:12px; }
+.mr-admin-workspace .mr-pay-toolbar .vs-choice-text strong,.mr-admin-workspace .mr-aa-filters .vs-choice-text strong { font-size:13px; font-weight:600; }
+.mr-admin-workspace .mr-pay-filter-actions button { min-height:42px; }
+.mr-admin-workspace .mr-pay-reconcile-heading h2 { font-size:16px; }
+.mr-admin-workspace .mr-pay-tabs { padding:3px; gap:4px; }
+.mr-admin-workspace .mr-pay-tabs button { min-height:36px; }
+.mr-admin-workspace .mr-aa-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 110px; gap:12px; padding:12px 0; }
+.mr-admin-workspace .mr-aa-details>summary { grid-column:3; }
+.mr-admin-workspace .mr-aa-person p { overflow-wrap:anywhere; }
+.mr-admin-workspace .mr-aa-badges { gap:4px; }
+.mr-admin-workspace .mr-aa-badge { font-size:11px; padding:4px 7px; }
+.mr-admin-workspace .mr-admin-review-list { background:transparent; border:0; padding:0; box-shadow:none; }
+.mr-admin-workspace .mr-aa-review { background:white; padding:16px; gap:12px; box-shadow:0 2px 8px #132f4008; }
+.mr-admin-workspace .mr-aa-review>button { justify-self:start; width:auto; min-height:38px; font-size:13px; }
+.mr-admin-workspace .mr-aa-review form { border-top:1px solid #e2e8f0; padding-top:12px; }
+.mr-admin-workspace .mr-aa-review fieldset { align-items:end; gap:12px; }
+.mr-admin-workspace .mr-aa-review fieldset :is(input:not([type=hidden]),select) { height:42px; margin:0; }
+.mr-admin-workspace .mr-aa-review fieldset .vs-choice-trigger { height:66px; padding:8px 10px; }
+.mr-admin-workspace .mr-aa-review fieldset>label:has([name=reason]),.mr-admin-workspace .mr-aa-review fieldset>div:has([name=reason]) { grid-column:1/-1; }
+.mr-admin-workspace .mr-aa-review fieldset>button { min-height:38px; font-size:13px; }
+.mr-admin-workspace .mr-aa-safety { margin:0; font-size:12px; }
+.mr-admin-empty { display:grid; justify-items:center; gap:10px; padding:40px 16px; border:1px solid #d9e3e9; border-radius:10px; background:white; color:#526b7a; text-align:center; }
+.mr-admin-empty svg { color:#075f7d; }
+.mr-admin-workspace .mr-admin-empty h2 { font-size:16px; font-weight:600; }
+.mr-admin-workspace .mr-admin-review-card { display:grid; gap:12px; padding:16px; }
+.mr-admin-workspace .mr-admin-review-card>* { margin-block:0!important; }
+.mr-admin-review-head { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.mr-admin-rating { display:flex; align-items:center; gap:4px; color:#d18a13; }
+.mr-admin-rating strong { color:#132f40; margin-left:5px; font-size:14px; }
+.mr-admin-review-status { padding:4px 8px; border-radius:6px; font-size:12px; background:#edf1f4; color:#526b7a; }
+.mr-admin-review-status[data-status=VISIBLE] { background:#e4f5ed; color:#166534; }
+.mr-admin-trip-link { margin-left:auto; font-size:13px; color:#075f7d; text-decoration:underline; }
+.mr-admin-reason { border-top:1px solid #e2e8f0; padding-top:12px; font-size:13px; }
+.mr-admin-reason textarea { min-height:64px; resize:vertical; }
+.mr-admin-review-actions { justify-content:flex-end; }
+@container (max-width:900px) { .mr-admin-workspace .mr-aa-row { grid-template-columns:minmax(0,1fr) auto; } .mr-admin-workspace .mr-aa-details>summary { grid-column:2; } .mr-admin-workspace .mr-aa-badges { grid-column:1/-1; grid-row:2; } }
+@container (max-width:600px) { .mr-admin-workspace .mr-aa-review fieldset,.mr-admin-workspace .mr-pay-admin-filter,.mr-admin-workspace .mr-pay-reconcile { grid-template-columns:minmax(0,1fr); } .mr-admin-trip-link { margin-left:0; } }

@@ -86,3 +86,52 @@
 .vs-float-24{--left:6%;--size:43px;--duration:23s;--delay:-4s}
 @media(max-width:768px){.vs-page{padding:12px 12px 30px}.vs-hero{border-radius:18px;min-height:210px}.vs-hero-content{padding:34px 20px 78px}.vs-floating-icon:nth-child(n+13){display:none}}
 @media(prefers-reduced-motion:reduce){.vs-floating-icon{display:none}.vs-primary{transition:none}.vs-primary:active:not(:disabled){transform:none}}
+
+/* Vehicle detail */
+.mr-vd-page { container-type: inline-size; max-width: 1320px; margin: 0 auto; padding: 24px clamp(16px, 3vw, 32px) 48px; color: var(--mr-text, #132f40); }
+.mr-vd-back { display: inline-flex; align-items: center; margin-bottom: 20px; padding: 9px 14px; border: 1px solid #d9e3e9; border-radius: 9px; background: white; color: #075f7d; font-size: 14px; font-weight: 600; }
+.mr-vd-back:hover { background: #e4f6fb; }
+.mr-vd-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; align-items: start; }
+.mr-vd-content, .mr-vd-booking { min-width: 0; }
+.mr-vd-content { display: grid; gap: 14px; }
+.mr-vd-card, .mr-vd-booking > section { border-color: #d9e3e9; border-radius: 10px; padding: clamp(16px, 2vw, 24px); box-shadow: 0 2px 8px #132f4008; overflow-wrap: anywhere; }
+.mr-vd-title { font-size: clamp(24px, 3vw, 34px); font-weight: 700; line-height: 1.25; letter-spacing: -.025em; }
+.mr-vd-location { display: flex; align-items: center; gap: 7px; color: #526b7a; font-size: 14px; }
+.mr-vd-location svg { flex-shrink: 0; color: #075f7d; }
+.mr-vd-gallery { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.mr-vd-gallery img { display: block; width: 100%; aspect-ratio: 16/10; object-fit: contain; background: #f4f6f8; border-radius: 10px; }
+.mr-vd-gallery img:first-child, .mr-vd-no-image { grid-column: 1/-1; }
+.mr-vd-gallery img:first-child { aspect-ratio: 16/9; }
+.mr-vd-no-image { display: grid; place-content: center; justify-items: center; gap: 12px; min-height: 180px; background: #f4f6f8; border-radius: 10px; color: #64748b; }
+.mr-vd-subtitle { font-size: 18px; font-weight: 600; }
+.mr-vd-specs { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(135px,100%),1fr)); gap: 10px; }
+.mr-vd-specs > div { border: 1px solid #e1e9ed; background: #f7fafb; padding: 12px; border-radius: 10px; }
+.mr-vd-specs dt { display: flex; align-items: center; gap: 6px; color: #526b7a; font-size: 12px; }
+.mr-vd-specs dd { margin-top: 6px; font-weight: 600; font-size: 14px; }
+.mr-vd-rates { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(190px,100%),1fr)); gap: 12px; border-radius: 12px; padding: 16px; background: #eaf6f9; border: 1px solid #d4e9ef; }
+.mr-vd-rates span { display: block; font-size: 12px; color: #526b7a; margin-bottom: 6px; }
+.mr-vd-rates strong { color: #075f7d; font-size: 19px; font-weight: 700; }
+.mr-vd-rates small { font-size: 12px; font-weight: 400; }
+/* Rental panel colors */
+.mr-vd-booking .bg-blue-700 { background-color: #075f7d; }
+.mr-vd-booking .bg-blue-700:hover:not(:disabled) { background-color: #064b64; }
+.mr-vd-booking .text-blue-700, .mr-vd-booking .text-blue-900 { color: #075f7d; }
+.mr-vd-booking .bg-blue-50, .mr-vd-booking [class~="bg-blue-50/50"] { background-color: #eaf6f9; }
+.mr-vd-booking .border-blue-200 { border-color: #cce4ec; }
+.mr-vd-booking input[type="checkbox"] { accent-color: #075f7d; }
+/* Detail corners */
+.mr-vd-gallery img, .mr-vd-no-image, .mr-vd-specs > div, .mr-vd-rates { border-radius: 8px; }
+.mr-vd-booking .vs-choice-trigger, .mr-vd-booking input:not([type="checkbox"]):not([type="radio"]), .mr-vd-booking select, .mr-vd-booking textarea { border-radius: 8px; }
+.mr-vd-reviews { min-width: 0; }
+
+/* Wide detail layout */
+@container (min-width: 940px) {
+  .mr-vd-grid {
+    grid-template-columns: minmax(0,1.35fr) minmax(0,1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "content booking" "reviews booking";
+  }
+  .mr-vd-content { grid-area: content; }
+  .mr-vd-booking { grid-area: booking; }
+  .mr-vd-reviews { grid-area: reviews; }
+}

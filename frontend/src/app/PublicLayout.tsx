@@ -9,6 +9,7 @@ import { useAuth } from '../features/account/components/useAuth'
 import logo from '../assets/mrcar-logo-white.svg'
 import marineTexture from '../assets/marine-texture.jpg'
 import './publicLayout.css'
+import '../shared/styles/adminTypography.css'
 
 type MenuItem = { to: string; label: string; icon: LucideIcon }
 type MenuGroup = { label: string; items: MenuItem[] }
@@ -59,8 +60,10 @@ export function PublicLayout() {
     if (roles.includes('ADMIN')) groups.push({ label: 'Quản trị', items: adminItems })
     groups.push({ label: 'Tài khoản', items: [
       { to: '/account', label: 'Thông tin cá nhân', icon: UserRound },
-      { to: '/account?section=documents', label: 'Hồ sơ CCCD/GPLX', icon: IdCard },
-      { to: '/account?section=owner', label: roles.includes('VEHICLE_OWNER') ? 'Hồ sơ chủ xe' : 'Đăng ký chủ xe', icon: CarFront },
+      ...(!roles.includes('ADMIN') ? [
+        { to: '/account?section=documents', label: 'Hồ sơ CCCD/GPLX', icon: IdCard },
+        { to: '/account?section=owner', label: roles.includes('VEHICLE_OWNER') ? 'Hồ sơ chủ xe' : 'Đăng ký chủ xe', icon: CarFront },
+      ] : []),
       { to: '/account?section=security', label: 'Bảo mật tài khoản', icon: ShieldCheck },
       { to: '/account?section=sessions', label: 'Phiên đăng nhập', icon: Monitor },
       { to: '/account?section=deactivate', label: 'Vô hiệu hóa tài khoản', icon: UserRoundX },
@@ -112,7 +115,7 @@ export function PublicLayout() {
           </aside>
         </>}
         <div className="mr-app-content">
-          <div className="mr-app-outlet"><Outlet /></div>
+          <div className="mr-app-outlet" data-admin-page={pathname === '/admin' || pathname.startsWith('/admin/') ? 'true' : undefined}><Outlet /></div>
           <footer className="mr-app-footer"><Link to="/" className="font-bold">MR<span className="text-[#075f7d]">car</span></Link><span>© {new Date().getFullYear()} MRcar</span><Link to="/vehicles">Tìm xe</Link></footer>
         </div>
       </div>

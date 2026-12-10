@@ -24,7 +24,7 @@ export const vehicleApi = {
       return await vehicleRequest<{ brands: string[]; maxDailyRate: number; maxHourlyRate: number; provinceCodes: string[] }>('/vehicles/search-options', { signal })
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 404)
-        throw new Error('Không tìm thấy API hãng xe (HTTP 404). Hãy kiểm tra phiên bản Backend đang chạy.', { cause: error })
+        throw new Error('Chưa tải được danh sách hãng xe. Vui lòng thử lại sau.', { cause: error })
       throw error
     }
   },
@@ -33,7 +33,7 @@ export const vehicleApi = {
       return await vehicleRequest<PagedDto<VehicleSummaryDto>>(`/vehicles${query}`, { signal })
     } catch (error) {
       if (error instanceof ApiClientError && error.errors.some(item => item.code === 'INVALID_SORT'))
-        throw new Error(`Kiểu sắp xếp không được Backend chấp nhận (INVALID_SORT). Hãy kiểm tra phiên bản Backend và khởi động lại.${error.traceId ? ` Mã tra cứu: ${error.traceId}` : ''}`, { cause: error })
+        throw new Error('Kiểu sắp xếp này chưa được hỗ trợ. Vui lòng chọn cách sắp xếp khác.', { cause: error })
       throw error
     }
   },

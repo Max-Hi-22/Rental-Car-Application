@@ -1,6 +1,8 @@
+import './paymentPages.css'
 import { SearchDateTime } from '../../vehicle/components/VehicleSearchControls'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ApiClientError } from '../../../shared/api/apiClient'
 import { EmptyState } from '../../../shared/components/EmptyState'
 import { ErrorState } from '../../../shared/components/ErrorState'
 import { LoadingState } from '../../../shared/components/LoadingState'
@@ -55,7 +57,17 @@ export function MyTransactionsPage() {
         setData(res)
       } catch (e) {
         if (!active) return
-        setError(paymentErrorText(e))
+        setData(null)
+        if (e instanceof ApiClientError && e.status === 400) {
+          const fields = e.errors.map((item) => item.field?.toLowerCase())
+          setError(fields.includes('status')
+            ? 'Trạng thái giao dịch không hợp lệ. Vui lòng chọn lại trạng thái.'
+            : fields.includes('method')
+              ? 'Phương thức thanh toán không hợp lệ. Vui lòng chọn lại phương thức.'
+              : 'Không thể lọc giao dịch. Vui lòng kiểm tra lại các lựa chọn và khoảng ngày.')
+        } else {
+          setError(paymentErrorText(e).split(' · Mã tra cứu:')[0])
+        }
       } finally {
         if (active) setLoading(false)
       }
@@ -66,13 +78,18 @@ export function MyTransactionsPage() {
   }, [appliedFilters, page])
 
   return (
-    <main className="mx-auto max-w-6xl space-y-5 p-6">
+    <main className="mr-pay-page mx-auto max-w-6xl space-y-5 p-6">
       <h1 className="text-2xl font-bold">Lịch sử giao dịch của tôi</h1>
 
       <form
         className={`${panel} grid gap-3 sm:grid-cols-2 lg:grid-cols-4`}
         onSubmit={(e) => {
           e.preventDefault()
+          if (from && to && from > to) {
+            setData(null)
+            setError('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.')
+            return
+          }
           try {
             setAppliedFilters({
               status,
@@ -83,6 +100,7 @@ export function MyTransactionsPage() {
             setPage(1)
             setError('')
           } catch (err) {
+            setData(null)
             setError(err instanceof Error ? err.message : 'Bộ lọc không hợp lệ.')
           }
         }}
@@ -133,7 +151,7 @@ export function MyTransactionsPage() {
       {error && <ErrorState message={error} />}
       {loading && <LoadingState />}
 
-      {data && !loading && (
+      {data && !loading && !error && (
         <>
           <p className="text-sm text-slate-600">Tổng cộng {data.totalItems} giao dịch</p>
           {data.items.length === 0 ? (

@@ -1,3 +1,7 @@
+import '../../../shared/styles/adminWorkspace.css'
+import './paymentPages.css'
+import { SearchChoice } from '../../vehicle/components/VehicleSearchControls'
+import { RefreshCw, Search } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../../../shared/components/EmptyState'
@@ -179,11 +183,11 @@ export function PaymentAdminPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-5 p-6">
+    <main className="mr-pay-page mr-pay-admin mr-admin-workspace mx-auto max-w-6xl space-y-5 p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">Quản lý thanh toán & Hoàn tiền</h1>
+        <h1 className="text-2xl font-bold">Thanh toán và hoàn tiền</h1>
         <button type="button" className={secondary} onClick={reloadCurrentTab}>
-          Tải lại danh sách
+          <RefreshCw size={15}/> Tải lại
         </button>
       </div>
 
@@ -195,36 +199,22 @@ export function PaymentAdminPage() {
       )}
 
       {/* Manual booking reconciliation */}
-      <form className={`${panel} grid gap-3 sm:grid-cols-3`} onSubmit={(e) => void handleReconcileBooking(e)}>
-        <div className="sm:col-span-3">
-          <h2 className="font-bold">Đối soát thanh toán theo chuyến thuê</h2>
+      <form className={`${panel} mr-pay-toolbar mr-pay-reconcile`} onSubmit={(e) => void handleReconcileBooking(e)}>
+        <div className="mr-pay-reconcile-heading">
+          <h2 className="font-bold">Đối soát chuyến thuê</h2>
         </div>
         <label className="block text-sm">
-          Mã Booking (UUID)
-          <input
+          Mã chuyến thuê
+          <span className="mr-pay-search"><Search size={16}/><input
             className={field}
             required
-            placeholder="Nhập bookingId..."
+            placeholder="Nhập mã chuyến thuê"
             value={reconcileBookingId}
             onChange={(e) => setReconcileBookingId(e.target.value)}
-          />
+          /></span>
         </label>
-        <label className="block text-sm">
-          Khoản thanh toán
-          <select
-            className={field}
-            value={reconcileKind}
-            onChange={(e) => setReconcileKind(e.target.value as PaymentKind | '')}
-          >
-            <option value="">Tất cả (Ứng trước & Còn lại)</option>
-            {PaymentKindValues.map((k) => (
-              <option key={k} value={k}>
-                {paymentKindText[k]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="flex items-end">
+        <SearchChoice variant="field" label="Khoản thanh toán" value={reconcileKind} choices={[{value:'',label:'Tất cả (Ứng trước & Còn lại)'}, ...PaymentKindValues.map(value => ({value,label:paymentKindText[value]}))]} onChange={value => setReconcileKind(value as PaymentKind | '')}/>
+        <div className="mr-pay-filter-actions">
           <button type="submit" className={button} disabled={actionBusy || !reconcileBookingId.trim()}>
             Đối soát ngay
           </button>
@@ -232,7 +222,7 @@ export function PaymentAdminPage() {
       </form>
 
       {/* Tabs */}
-      <div className="flex gap-2">
+      <div className="mr-pay-tabs">
         <button
           type="button"
           className={tab === 'transactions' ? button : secondary}
@@ -251,9 +241,9 @@ export function PaymentAdminPage() {
 
       {tab === 'transactions' ? (
         <div className="space-y-4">
-          <div className={`${panel} grid gap-3 sm:grid-cols-3`}>
+          <div className={`${panel} mr-pay-toolbar mr-pay-admin-filter`}>
             <label className="block text-sm">
-              Mã Booking (UUID)
+              Mã chuyến thuê
               <input
                 className={field}
                 value={txBookingId}
@@ -263,42 +253,14 @@ export function PaymentAdminPage() {
                 }}
               />
             </label>
-            <label className="block text-sm">
-              Trạng thái
-              <select
-                className={field}
-                value={txStatus}
-                onChange={(e) => {
-                  setTxStatus(e.target.value as PaymentTransactionStatus | '')
+            <SearchChoice variant="field" label="Trạng thái" value={txStatus} choices={[{value:'',label:'Tất cả'}, ...PaymentTransactionStatusValues.map(value => ({value,label:transactionStatusText[value]}))]} onChange={value => {
+                  setTxStatus(value as PaymentTransactionStatus | '')
                   setTxPage(1)
-                }}
-              >
-                <option value="">Tất cả</option>
-                {PaymentTransactionStatusValues.map((s) => (
-                  <option key={s} value={s}>
-                    {transactionStatusText[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm">
-              Phương thức
-              <select
-                className={field}
-                value={txMethod}
-                onChange={(e) => {
-                  setTxMethod(e.target.value as PaymentMethod | '')
+                }}/>
+            <SearchChoice variant="field" label="Phương thức" value={txMethod} choices={[{value:'',label:'Tất cả'}, ...PaymentMethodValues.map(value => ({value,label:paymentMethodText[value]}))]} onChange={value => {
+                  setTxMethod(value as PaymentMethod | '')
                   setTxPage(1)
-                }}
-              >
-                <option value="">Tất cả</option>
-                {PaymentMethodValues.map((m) => (
-                  <option key={m} value={m}>
-                    {paymentMethodText[m]}
-                  </option>
-                ))}
-              </select>
-            </label>
+                }}/>
           </div>
 
           {txLoading && <LoadingState />}
@@ -308,33 +270,16 @@ export function PaymentAdminPage() {
               {txData.items.length === 0 ? (
                 <EmptyState message="Không có giao dịch nào." />
               ) : (
-                <div className="space-y-3">
-                  {txData.items.map((tx) => (
-                    <article key={tx.transactionId} className={panel}>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <h3 className="font-bold">
-                            {paymentKindText[tx.paymentKind]} · {tx.paymentMethod === 'VNPAY' ? (tx.isSimulated ? 'QR nội bộ (kiểm thử)' : 'VNPAY') : paymentMethodText[tx.paymentMethod]}
-                          </h3>
-                          <p className="break-all text-xs text-slate-500">
-                            TX: {tx.transactionId} · Booking: {tx.bookingId}
-                          </p>
-                        </div>
-                        <span className="text-lg font-bold">{formatMoney(tx.amount)}</span>
-                      </div>
-                      <p className="text-sm">
-                        Kết quả: {transactionStatusText[tx.transactionStatus]} · Áp dụng:{' '}
-                        {applicationStatusText[tx.applicationStatus]}
-                      </p>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                        <span>Tạo lúc: {formatDateTime(tx.recordedAt)}</span>
-                        <Link className="font-medium text-blue-700 underline" to={`/admin/bookings/${tx.bookingId}`}>
-                          Xem chuyến thuê
-                        </Link>
-                      </div>
-                    </article>
-                  ))}
-                </div>
+                <div className="mr-pay-table-wrap"><table className="mr-pay-table">
+                  <thead><tr><th>Chuyến thuê</th><th>Khoản thanh toán</th><th>Trạng thái</th><th>Số tiền</th><th>Thời gian</th><th>Chi tiết</th></tr></thead>
+                  <tbody>{txData.items.map(tx => <tr key={tx.transactionId}>
+                    <td><details className="mr-pay-id"><summary title={tx.bookingId}>{tx.bookingId.slice(0, 8)}…</summary><p>Chuyến thuê: {tx.bookingId}</p><p>Giao dịch: {tx.transactionId}</p></details></td>
+                    <td><strong>{paymentKindText[tx.paymentKind]}</strong><span>{tx.paymentMethod === 'VNPAY' ? (tx.isSimulated ? 'VNPAY (mô phỏng)' : 'VNPAY') : paymentMethodText[tx.paymentMethod]}</span></td>
+                    <td><span className="mr-pay-status" data-status={tx.transactionStatus}>{transactionStatusText[tx.transactionStatus]}</span><span>{applicationStatusText[tx.applicationStatus]}</span></td>
+                    <td className="mr-pay-money">{formatMoney(tx.amount)}</td><td>{formatDateTime(tx.recordedAt)}</td>
+                    <td><Link className={secondary} to={`/admin/bookings/${tx.bookingId}`}>Xem chuyến</Link></td>
+                  </tr>)}</tbody>
+                </table></div>
               )}
 
               <nav aria-label="Phân trang" className="flex items-center justify-between gap-3">
@@ -363,9 +308,9 @@ export function PaymentAdminPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          <div className={`${panel} grid gap-3 sm:grid-cols-3`}>
+          <div className={`${panel} mr-pay-toolbar mr-pay-admin-filter`}>
             <label className="block text-sm">
-              Mã Booking (UUID)
+              Mã chuyến thuê
               <input
                 className={field}
                 value={rfBookingId}
@@ -375,42 +320,14 @@ export function PaymentAdminPage() {
                 }}
               />
             </label>
-            <label className="block text-sm">
-              Trạng thái hoàn tiền
-              <select
-                className={field}
-                value={rfStatus}
-                onChange={(e) => {
-                  setRfStatus(e.target.value as RefundStatus | '')
+            <SearchChoice variant="field" label="Trạng thái hoàn tiền" value={rfStatus} choices={[{value:'',label:'Tất cả'}, ...RefundStatusValues.map(value => ({value,label:refundStatusText[value]}))]} onChange={value => {
+                  setRfStatus(value as RefundStatus | '')
                   setRfPage(1)
-                }}
-              >
-                <option value="">Tất cả</option>
-                {RefundStatusValues.map((s) => (
-                  <option key={s} value={s}>
-                    {refundStatusText[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm">
-              Phương thức hoàn
-              <select
-                className={field}
-                value={rfMethod}
-                onChange={(e) => {
-                  setRfMethod(e.target.value as RefundMethod | '')
+                }}/>
+            <SearchChoice variant="field" label="Phương thức hoàn" value={rfMethod} choices={[{value:'',label:'Tất cả'}, ...RefundMethodValues.map(value => ({value,label:refundMethodText[value]}))]} onChange={value => {
+                  setRfMethod(value as RefundMethod | '')
                   setRfPage(1)
-                }}
-              >
-                <option value="">Tất cả</option>
-                {RefundMethodValues.map((m) => (
-                  <option key={m} value={m}>
-                    {refundMethodText[m]}
-                  </option>
-                ))}
-              </select>
-            </label>
+                }}/>
           </div>
 
           {rfLoading && <LoadingState />}
@@ -422,14 +339,14 @@ export function PaymentAdminPage() {
               ) : (
                 <div className="space-y-3">
                   {rfData.items.map((rf) => (
-                    <article key={rf.refundId} className={panel}>
+                    <article key={rf.refundId} className={`${panel} mr-pay-settlement-card`}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <h3 className="font-bold">
                             {refundMethodText[rf.refundMethod]} · {refundStatusText[rf.refundStatus]}
                           </h3>
                           <p className="break-all text-xs text-slate-500">
-                            Refund: {rf.refundId} · Booking: {rf.bookingId}
+                            Hoàn tiền: {rf.refundId} · Chuyến thuê: {rf.bookingId}
                           </p>
                         </div>
                         <span className="text-lg font-bold">{formatMoney(rf.amount)}</span>

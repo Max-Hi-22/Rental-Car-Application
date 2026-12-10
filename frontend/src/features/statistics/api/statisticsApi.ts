@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../../../shared/api/errorMessages'
 import { apiRequest } from '../../../shared/api/apiClient'
 import { accessToken, clearSession } from '../../../shared/api/sessionStore'
 import type { StatisticsReportDto, StatisticsDashboardDto } from '../../../shared/types/contracts'
@@ -35,7 +36,10 @@ export const statisticsApi = {
     if (!token) throw new Error('Vui lòng đăng nhập lại.')
     const response = await fetch(`/api/v1/${area}/statistics/bookings/export${queryString(filter)}&format=${format}`, { credentials: 'same-origin', headers: { Authorization: `Bearer ${token}` } })
     if (response.status === 401) clearSession(token)
-    if (!response.ok) throw new Error(`Không thể xuất báo cáo (${response.status}).`)
+    if (!response.ok) {
+      const result = await response.json().catch(() => null)
+      throw new Error(apiErrorMessage(response.status, result?.errors ?? []))
+    }
     const url = URL.createObjectURL(await response.blob())
     const a = document.createElement('a')
     a.href = url; a.download = `MRcar-bookings-${filter.fromDate}-${filter.toDate}.${format}`

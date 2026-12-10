@@ -1,0 +1,54 @@
+/* Booking layout */
+.mr-bk-page { width: 100%; min-width: 0; max-width: 1200px; padding: clamp(14px, 2.5vw, 28px); color: var(--mr-text, #132f40); container-type: inline-size; }
+.mr-bk-page h1 { font-size: clamp(22px, 2.5vw, 30px); line-height: 1.35; letter-spacing: -.025em; }
+.mr-bk-page h2 { font-size: 18px; line-height: 1.45; }
+.mr-bk-page :is(section, article, form, div).rounded-xl { border-radius: 10px; border-color: #d9e3e9; }
+.mr-bk-page :is(section, article, form).shadow-sm { box-shadow: 0 2px 8px #132f4008; }
+.mr-bk-page .rounded-lg { border-radius: 8px; }
+.mr-bk-page :is(section, article, form) { min-width: 0; overflow-wrap: anywhere; }
+/* Fields and actions */
+.mr-bk-page :is(input, select, textarea).border-slate-300 { border-color: #d9e3e9; border-radius: 8px; min-width: 0; font-size: 14px; }
+.mr-bk-page input[type=checkbox], .mr-bk-page input[type=radio] { accent-color: #075f7d; }
+.mr-bk-page :is(button,a).bg-blue-700 { background: #075f7d; color: white; }
+.mr-bk-page :is(button,a).bg-blue-700:hover:not(:disabled) { background: #064b64; }
+.mr-bk-page :is(button,a).border-slate-300 { border-color: #d9e3e9; color: #075f7d; }
+.mr-bk-page :is(button,a).border-slate-300:hover:not(:disabled) { background: #e4f6fb; border-color: #91c4d2; }
+.mr-bk-page :is(button,a):is(.bg-blue-700,.border-slate-300) { min-height: 38px; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; white-space: normal; }
+.mr-bk-page .text-blue-700, .mr-bk-page .text-blue-900 { color: #075f7d; }
+.mr-bk-page .bg-blue-50 { background-color: #e4f6fb; }
+.mr-bk-page .border-blue-200 { border-color: #cce4ec; }
+.mr-bk-page :is(button,a,input,select,textarea):focus-visible { outline-color: #075f7d; }
+/* Compact booking list */
+.mr-bk-list{max-width:1440px}
+.mr-bk-list .mr-bk-filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));align-items:end;gap:10px;padding:14px;overflow:visible}
+.mr-bk-filter>*{margin-block:0!important;min-width:0}
+.mr-bk-filter>label{display:grid;gap:4px;font-size:12px}
+.mr-bk-filter input{height:48px}
+.mr-bk-filter .vs-choice-trigger{height:48px;padding:5px 10px;border-radius:8px}
+.mr-bk-filter .vs-choice-text{gap:2px;line-height:1.2}
+.mr-bk-filter-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.mr-bk-filter-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:48px;white-space:nowrap}
+.mr-bk-filter-submit{background:#075f7d;color:white;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600}
+.mr-bk-list-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.mr-bk-list-card{display:grid;align-content:start;gap:12px;padding:16px}
+.mr-bk-list-card>*{margin-block:0!important}
+.mr-bk-card-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mr-bk-car-icon{display:grid;place-items:center;width:44px;height:44px;flex-shrink:0;background:#e4f6fb;color:#075f7d;border-radius:8px}
+.mr-bk-car-name{flex:1;min-width:100px}
+.mr-bk-car-name h2{font-size:16px;font-weight:700}
+.mr-bk-car-name span{font-size:12px;color:#526b7a}
+.mr-bk-card-status span{font-size:11px;border-radius:5px}
+.mr-bk-card-status:is([data-status=COMPLETED],[data-status=CONFIRMED]) span{background:#e4f5ed;color:#166534}
+.mr-bk-card-status:is([data-status=PENDING],[data-status=ACCEPTED]) span{background:#fff5df;color:#92400e}
+.mr-bk-card-status:is([data-status=CANCELLED],[data-status=REJECTED]) span{background:#fef2f2;color:#b42318}
+.mr-bk-dates{display:flex;gap:9px;align-items:center;font-size:13px;color:#526b7a}
+.mr-bk-card-price{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:#f4f8fa;padding:10px;border-radius:8px}
+.mr-bk-card-price span{display:block;font-size:11px;color:#526b7a}
+.mr-bk-card-price strong{font-size:17px;color:#075f7d}
+.mr-bk-card-price p{font-size:13px;font-weight:600}
+.mr-bk-card-link{display:flex;align-items:center;justify-content:flex-end;gap:6px;border-top:1px solid #e2e8f0;padding-top:10px;font-size:13px;font-weight:600;color:#075f7d}
+
+/* Narrow content */
+@container (max-width: 560px) {
+  .mr-bk-page :is(.sm\:grid-cols-2,.sm\:grid-cols-3,.sm\:grid-cols-4,.md\:grid-cols-2,.md\:grid-cols-3,.lg\:grid-cols-3) { grid-template-columns: minmax(0,1fr); }
+}
