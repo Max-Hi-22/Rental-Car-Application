@@ -122,6 +122,8 @@ function VehicleDetailContent({ vehicleId, initialSearch }: { vehicleId: string;
   const loadReviews = useCallback((signal: AbortSignal) => vehicleApi.reviews(vehicleId, reviewPage, signal), [vehicleId, reviewPage])
   const reviews = useLoad(loadReviews)
   const v = state.data
+  const fixtureMatch = /^d0000000-0000-4000-8000-000000000(10[0-9]|11[0-9])$/i.exec(vehicleId)
+  const photoCreditNumber = fixtureMatch ? Number(fixtureMatch[1]) - 99 : null
   return <main className="mr-vd-page">
     <Link className="mr-vd-back" to="/vehicles">← Tìm xe</Link>
     <ErrorNotice error={state.error}/>{state.loading && <p role="status">Đang tải…</p>}
@@ -134,6 +136,7 @@ function VehicleDetailContent({ vehicleId, initialSearch }: { vehicleId: string;
             {v.images.map((img, index) => <img key={img.imageId} src={img.url} alt={`Ảnh phương tiện ${index + 1}`} loading={index === 0 ? 'eager' : 'lazy'}/>)}
             {v.images.length === 0 && <div className="mr-vd-no-image"><CarFront size={42} aria-hidden="true"/>Chưa có ảnh</div>}
           </div>
+          {photoCreditNumber !== null && <a className="text-xs text-slate-600 underline" href={`/catalogue-photo-credits.html#car-${photoCreditNumber}`} target="_blank" rel="noreferrer">Nguồn ảnh tham khảo</a>}
           <h2 className="mr-vd-subtitle">Thông số xe</h2>
           <dl className="mr-vd-specs">
             <div><dt>Năm sản xuất</dt><dd>{v.summary.manufactureYear}</dd></div>

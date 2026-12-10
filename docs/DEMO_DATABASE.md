@@ -1,7 +1,7 @@
 # Shared development database — CarRental_Demo
 
 ## Scope
-Each member runs a local SQL Server instance and gets the same fixture design, not a shared live database. IDs of base accounts/listings are stable; booking dates are relative to initial seed time, payment/file IDs are generated, and encrypted fields/password hashes are machine-specific. No personal data, actual license/ID scans, real vehicle photos, credentials to real services, MDF/BAK or runtime files should be committed. The stock images are labelled synthetic test illustrations. All historical payment references start with DEMO- and are synthetic, marked `IsSimulated`; they are for local read/UI/remaining-cash/obligation checks, NOT for submitting refund or reconciliation calls to VNPAY. Use a new sandbox booking to test a real gateway callback/refund.
+Each member runs a local SQL Server instance and gets the same fixture design, not a shared live database. IDs of base accounts/listings are stable; booking dates are relative to initial seed time, payment/file IDs are generated, and encrypted fields/password hashes are machine-specific. No personal data, actual license/ID scans, photos of real rental vehicles, credentials to real services, MDF/BAK or runtime files should be committed. The optional catalogue upgrade caches licensed model-reference photographs outside the repository. The stock images are labelled synthetic test illustrations. All historical payment references start with DEMO- and are synthetic, marked `IsSimulated`; they are for local read/UI/remaining-cash/obligation checks, NOT for submitting refund or reconciliation calls to VNPAY. Use a new sandbox booking to test a real gateway callback/refund.
 
 ## Coordinator: one canonical schema migration
 On a clean worktree of the integrated branch, with .NET 10 and SQL Server installed, run from repository root:
@@ -94,3 +94,31 @@ All ten listings are APPROVED/ACTIVE, have three valid PNG files (one primary), 
 6. Statistics and Payment UI were absent/incomplete on the audited integration baseline; seeded data is available to their developers, but the seed does not implement those missing screens.
 
 No automatic database drop/reset. If a clean rerun is required, first stop the app and confirm the dedicated local demo database is disposable, then manually remove only that database in SSMS and rerun setup. Existing identity/vehicle fixture files may remain unreferenced; runtime directories also contain files for other local databases so do not delete the entire directory.
+
+
+## Optional catalogue upgrade — 20 vehicles with licensed reference photographs
+
+Stop the backend and create a local backup of `CarRental_Demo` before the upgrade. Run from the repository root using Windows PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-demo-catalogue.ps1 -Server '.\SQLEXPRESS'
+```
+
+The script downloads three distinct reference photographs per model from the exact Wikimedia Commons titles in `scripts/demo-catalogue-photos.json`. It checks the advertised Creative Commons BY/BY-SA or public-domain license and attribution, converts the images into small PNG files and saves them with individual source/author/license metadata under `%USERPROFILE%\.car-rental\demo-catalogue-v2`. Keep this directory for future seed/file restoration. Use `-PhotosOnly` to download and inspect without touching SQL Server. The first run needs Internet; subsequent runs reuse validated cache files, and image serving does not require Internet. If a download or license check fails, the upgrade does not run. These are reference photos of vehicle models, potentially different years/trims/colors, not photographs of the actual fictitious rental vehicles. Credits are also included in the affected vehicle descriptions; the photos retain their respective licenses. Do not commit the cache, personal images, runtime files or database backups.
+
+The original ten vehicle IDs, owners, locations, bookings, payments, reviews, promotions and availability data are preserved. Only untouched seed photo associations and their original fixture descriptions are replaced. Existing non-fixture or modified photo sets are skipped. Ten new listings are created with stable IDs, the same synthetic document fixtures, three public image files each and the existing demo owner accounts. A separate audit marker prevents repeated insertion or overwriting after the first successful upgrade. No schema change or new migration is needed. Normal setup without the upgrade option still creates the original ten fixtures on a new database. The upgraded seed uses the application's legacy locality codes; do not interpret them as a current administrative-address registry.
+
+| No. | Additional car | Locality | Owner | VND/day |
+|---|---|---|---|---:|
+| 11 | Mercedes-Benz G-Class | Hanoi | owner01 | 4500000 |
+| 12 | VinFast VF 8 | Da Nang | owner02 | 1200000 |
+| 13 | Kia Carnival | Hanoi | owner01 | 1600000 |
+| 14 | Hyundai Santa Fe | Dong Nai | owner02 | 1200000 |
+| 15 | Toyota Fortuner | Khanh Hoa | owner01 | 1100000 |
+| 16 | Toyota Corolla Cross | Lam Dong | owner02 | 850000 |
+| 17 | Ford Everest | Can Tho | owner01 | 1350000 |
+| 18 | Suzuki XL7 | Tay Ninh | owner02 | 700000 |
+| 19 | Toyota Camry | Hai Phong | owner01 | 1100000 |
+| 20 | Honda CR-V | Quang Ninh | owner02 | 1050000 |
+
+Verify twenty fixture IDs (plus any user-created rows, less any deleted/hidden fixtures), ten locality codes among the untouched fixtures, image loading and filtering. Re-running the same command must not insert duplicates. Do not delete the database or the shared runtime files to retry. The catalogue is local educational test data only, never a production rental catalogue.

@@ -26,6 +26,9 @@ public sealed class DemoDataSeeder(AppDbContext db, UserManager<ApplicationUser>
 {
     public const string DatabaseName = "CarRental_Demo";
     private static readonly Guid Marker = Guid.Parse("d0000000-0000-4000-8000-000000000001");
+    private static readonly Guid CatalogueMarker = Guid.Parse("d0000000-0000-4000-8000-000000000002");
+    private const int BaseCarCount = 10;
+    private const string BaseDescription = "Xe dữ liệu mẫu để kiểm thử. Ảnh minh họa, không phải xe cho thuê thật.";
     private readonly IDataProtector protector = protection.CreateProtector("CarRental.Account.Identity.v1");
     private static Guid Key(int n) => Guid.Parse($"d0000000-0000-4000-8000-{n:000000000000}");
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -40,7 +43,24 @@ public sealed class DemoDataSeeder(AppDbContext db, UserManager<ApplicationUser>
         ("Toyota", "Innova", 2023, VehicleType.Mpv, TransmissionType.Manual, FuelType.Gasoline, 7, 150000, 900000, "Tân Bình"),
         ("Ford", "Ranger", 2024, VehicleType.Pickup, TransmissionType.Automatic, FuelType.Diesel, 5, 190000, 1200000, "Bình Tân"),
         ("VinFast", "VF 5", 2024, VehicleType.Suv, TransmissionType.Automatic, FuelType.Electric, 5, 115000, 690000, "Phú Nhuận"),
-        ("Hyundai", "Grand i10", 2023, VehicleType.Hatchback, TransmissionType.Manual, FuelType.Gasoline, 5, 85000, 480000, "Quận 12")
+        ("Hyundai", "Grand i10", 2023, VehicleType.Hatchback, TransmissionType.Manual, FuelType.Gasoline, 5, 85000, 480000, "Quận 12"),
+        ("Mercedes-Benz", "G-Class", 2023, VehicleType.Suv, TransmissionType.Automatic, FuelType.Gasoline, 5, 650000, 4500000, "Cầu Giấy"),
+        ("VinFast", "VF 8", 2024, VehicleType.Suv, TransmissionType.Automatic, FuelType.Electric, 5, 180000, 1200000, "Hải Châu"),
+        ("Kia", "Carnival", 2024, VehicleType.Mpv, TransmissionType.Automatic, FuelType.Diesel, 7, 240000, 1600000, "Nam Từ Liêm"),
+        ("Hyundai", "Santa Fe", 2024, VehicleType.Suv, TransmissionType.Automatic, FuelType.Gasoline, 7, 180000, 1200000, "Biên Hòa"),
+        ("Toyota", "Fortuner", 2023, VehicleType.Suv, TransmissionType.Automatic, FuelType.Diesel, 7, 170000, 1100000, "Nha Trang"),
+        ("Toyota", "Corolla Cross", 2024, VehicleType.Suv, TransmissionType.Automatic, FuelType.Hybrid, 5, 135000, 850000, "Đà Lạt"),
+        ("Ford", "Everest", 2023, VehicleType.Suv, TransmissionType.Automatic, FuelType.Diesel, 7, 210000, 1350000, "Ninh Kiều"),
+        ("Suzuki", "XL7", 2023, VehicleType.Mpv, TransmissionType.Automatic, FuelType.Gasoline, 7, 115000, 700000, "Tây Ninh"),
+        ("Toyota", "Camry", 2024, VehicleType.Sedan, TransmissionType.Automatic, FuelType.Hybrid, 5, 170000, 1100000, "Lê Chân"),
+        ("Honda", "CR-V", 2024, VehicleType.Suv, TransmissionType.Automatic, FuelType.Gasoline, 7, 160000, 1050000, "Hạ Long")
+    ];
+
+    private static readonly (string Code, string City)[] CatalogueLocations =
+    [
+        ("01", "Hà Nội"), ("48", "Đà Nẵng"), ("01", "Hà Nội"), ("75", "Đồng Nai"),
+        ("56", "Khánh Hòa"), ("68", "Lâm Đồng"), ("92", "Cần Thơ"), ("72", "Tây Ninh"),
+        ("31", "Hải Phòng"), ("22", "Quảng Ninh")
     ];
 
     public async Task SeedAsync(string password, CancellationToken ct)
@@ -50,6 +70,8 @@ public sealed class DemoDataSeeder(AppDbContext db, UserManager<ApplicationUser>
         if (string.IsNullOrWhiteSpace(password)) throw new InvalidOperationException("Configure Demo:Password.");
         var assets = JsonSerializer.Deserialize<Dictionary<string,string>>(await File.ReadAllTextAsync(
             Path.Combine(env.ContentRootPath, "Shared", "Development", "DemoAssets.json"), ct))!;
+        var upgradeCatalogue = string.Equals(Environment.GetEnvironmentVariable("Demo__CatalogueV2"), "true", StringComparison.OrdinalIgnoreCase);
+        var photoCredits = await LoadCataloguePhotos(assets, upgradeCatalogue, ct);
         var now = clock.UtcNow;
         var created = await uow.ExecuteAsync(async token =>
         {
@@ -71,7 +93,7 @@ public sealed class DemoDataSeeder(AppDbContext db, UserManager<ApplicationUser>
             await Documents(pending, admin.Id, false, now, assets, token);
             await writer.RecordAsync(pending, admin.Id, "DEMO_DOCUMENTS_PENDING", token, false);
             var listings = new List<VehicleListing>();
-            for (var i = 0; i < Cars.Length; i++)
+            for (var i = 0; i < BaseCarCount; i++)
                 listings.Add(await Vehicle(i, i < 5 ? owner1.Id : owner2.Id, admin.Id, now, assets, token));
             Promo("DEMO50", admin.Id, null, 50000, now.AddDays(-1), now.AddYears(1), now);
             Promo("OWNER100", owner1.Id, owner1.Id, 100000, now.AddDays(-1), now.AddYears(1), now);
@@ -89,14 +111,169 @@ public sealed class DemoDataSeeder(AppDbContext db, UserManager<ApplicationUser>
             return true;
         }, ct);
         db.ChangeTracker.Clear();
+        if (upgradeCatalogue)
+        {
+            await UpgradeCatalogue(assets, photoCredits, now, ct);
+            db.ChangeTracker.Clear();
+            await RepairCatalogue(assets, photoCredits, ct);
+            db.ChangeTracker.Clear();
+        }
         await RestoreDemoFiles(assets, ct);
         // Use actual booking commands for live cases. Existing scenarios are not reset on repeated runs.
         await LiveBooking(1, Key(13), Key(103), null, null, ct);
         await LiveBooking(2, Key(14), Key(106), "DEMO50", true, ct);
         await LiveBooking(3, Key(13), Key(107), null, false, ct);
         Console.WriteLine(created ? "Demo dataset created." : "Demo dataset already exists; no base rows overwritten.");
-        Console.WriteLine("Demo accounts use @carrental.test. 10 vehicles; 4 promotions; historical and live booking scenarios.");
+        var catalogueExists = await db.AuditLogs.AnyAsync(x => x.Id == CatalogueMarker, ct);
+        Console.WriteLine(catalogueExists ? "Catalogue V2 seeded (20 fixture IDs)." : "Base catalogue seeded (10 fixture IDs).");
+        Console.WriteLine("Demo accounts use @carrental.test; 4 promotions; historical and live booking scenarios.");
     }
+
+    // Local photo cache is separate from tracked assets and never replaces document fixtures.
+    private static async Task<Dictionary<string,string>> LoadCataloguePhotos(Dictionary<string,string> assets, bool required, CancellationToken ct)
+    {
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".car-rental", "demo-catalogue-v2");
+        var creditsPath = Path.Combine(root, "credits.json");
+        if (!File.Exists(creditsPath))
+        {
+            if (required) throw new InvalidOperationException("Catalogue photos missing. Run setup-demo-catalogue.ps1 first.");
+            return new();
+        }
+        var credits = JsonSerializer.Deserialize<Dictionary<string,string>>(await File.ReadAllTextAsync(creditsPath, ct))
+            ?? throw new InvalidOperationException("Invalid catalogue photo credits.");
+        for (var i = 1; i <= Cars.Length; i++)
+        {
+            if (!credits.TryGetValue(i.ToString(), out var credit) || string.IsNullOrWhiteSpace(credit) || credit.Length > 1700)
+                throw new InvalidOperationException($"Invalid catalogue photo credits for car {i}.");
+            for (var j = 1; j <= 3; j++)
+            {
+                var name = $"catalogue-car-{i}-{j}";
+                var path = Path.Combine(root, name + ".png");
+                if (!File.Exists(path)) throw new InvalidOperationException($"Missing catalogue photo: {name}.");
+                var bytes = await File.ReadAllBytesAsync(path, ct);
+                if (bytes.Length < 8 || bytes.Length > 5 * 1024 * 1024 ||
+                    !bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
+                    throw new InvalidOperationException($"Invalid catalogue PNG: {name}.");
+                assets.Add(name, Convert.ToBase64String(bytes));
+            }
+        }
+        return credits;
+    }
+
+    private async Task UpgradeCatalogue(Dictionary<string,string> assets, Dictionary<string,string> credits, DateTimeOffset now, CancellationToken ct)
+    {
+        var changed = await uow.ExecuteAsync(async token =>
+        {
+            await locks.AcquireAsync("demo-seed:v1", token);
+            if (await db.AuditLogs.AnyAsync(x => x.Id == CatalogueMarker, token)) return false;
+            if (!await db.AuditLogs.AnyAsync(x => x.Id == Marker, token))
+                throw new InvalidOperationException("The original demo dataset is required.");
+            var demoIds = new[] { Key(10), Key(11), Key(12) };
+            if (await db.Users.CountAsync(x => demoIds.Contains(x.Id) && x.IsDemo, token) != demoIds.Length)
+                throw new InvalidOperationException("Expected demo accounts are missing.");
+            for (var i = BaseCarCount; i < Cars.Length; i++)
+            {
+                if (await db.Set<VehicleListing>().AnyAsync(x => x.Id == Key(100+i), token))
+                    throw new InvalidOperationException("Catalogue vehicle ID already exists; inspect before retrying.");
+                await Vehicle(i, i % 2 == 0 ? Key(11) : Key(12), Key(10), now, assets, token, credits[(i+1).ToString()]);
+            }
+            for (var i = 0; i < BaseCarCount; i++)
+            {
+                var vehicle = await db.Set<VehicleListing>().SingleOrDefaultAsync(x => x.Id == Key(100+i), token);
+                var expectedOwner = i < 5 ? Key(11) : Key(12);
+                if (vehicle is null || vehicle.DeletedAt != null || vehicle.OwnerId != expectedOwner ||
+                    vehicle.VehicleIdentityId != Key(200+i) || vehicle.Brand != Cars[i].Brand ||
+                    vehicle.Model != Cars[i].Model || vehicle.Description != BaseDescription)
+                {
+                    Console.WriteLine($"Skipping modified or missing base vehicle {i+1}.");
+                    continue;
+                }
+                var images = await db.Set<VehicleImage>().Where(x => x.VehicleId == vehicle.Id && x.DeletedAt == null)
+                    .OrderBy(x => x.SortOrder).ToListAsync(token);
+                if (images.Count != 3 || images.Where((image,j) => image.SortOrder != j || image.IsPrimary != (j == 0)).Any())
+                {
+                    Console.WriteLine($"Skipping modified image set for base vehicle {i+1}.");
+                    continue;
+                }
+                var originalIds = images.Select(x => x.FileId).ToArray();
+                var originals = await db.Files.AsNoTracking().Where(x => originalIds.Contains(x.Id)).ToListAsync(token);
+                var untouched = true;
+                for (var j = 0; j < 3; j++)
+                {
+                    var original = originals.SingleOrDefault(x => x.Id == images[j].FileId);
+                    var assetName = $"car-{i+1}-{j+1}";
+                    if (original is null || original.OwnerAccountId != expectedOwner || original.Category != "VEHICLE_IMAGE" ||
+                        original.DeletedAt != null || original.OriginalName != $"demo-fixture-{assetName}.png" ||
+                        !SHA256.HashData(Convert.FromBase64String(assets[assetName])).SequenceEqual(original.Sha256))
+                    {
+                        untouched = false;
+                        break;
+                    }
+                }
+                if (!untouched)
+                {
+                    Console.WriteLine($"Skipping non-fixture photos for base vehicle {i+1}.");
+                    continue;
+                }
+                for (var j = 0; j < 3; j++)
+                {
+                    var name = $"catalogue-car-{i+1}-{j+1}";
+                    images[j].FileId = await Store(expectedOwner, "VEHICLE_IMAGE", true, name, assets[name], token);
+                }
+                vehicle.Description = CatalogueDescription(credits[(i+1).ToString()]);
+            }
+            db.AuditLogs.Add(new AuditLog { Id = CatalogueMarker, Module = "DEMO", Action = "DEMO_CATALOGUE_V2",
+                EntityType = "DATASET", OccurredAt = now, RecordedAt = now });
+            await db.SaveChangesAsync(token);
+            return true;
+        }, ct);
+        Console.WriteLine(changed ? "Catalogue V2 upgrade completed." : "Catalogue V2 already exists; no rows overwritten.");
+    }
+
+    // Repair only known fixture photos and generated descriptions, including previously upgraded databases.
+    private async Task RepairCatalogue(Dictionary<string,string> assets, Dictionary<string,string> credits, CancellationToken ct)
+    {
+        var repaired = await uow.ExecuteAsync(async token =>
+        {
+            await locks.AcquireAsync("demo-seed:v1", token);
+            var count = 0;
+            for (var i = 0; i < Cars.Length; i++)
+            {
+                var vehicle = await db.Set<VehicleListing>().SingleOrDefaultAsync(x => x.Id == Key(100+i), token);
+                var expectedOwner = i < BaseCarCount ? (i < 5 ? Key(11) : Key(12)) : (i % 2 == 0 ? Key(11) : Key(12));
+                if (vehicle is null || vehicle.DeletedAt != null || vehicle.OwnerId != expectedOwner ||
+                    vehicle.VehicleIdentityId != Key(200+i) || vehicle.Brand != Cars[i].Brand || vehicle.Model != Cars[i].Model)
+                    continue;
+                var images = await db.Set<VehicleImage>().Where(x => x.VehicleId == vehicle.Id && x.DeletedAt == null).ToListAsync(token);
+                var ids = images.Select(x => x.FileId).ToArray();
+                var files = await db.Files.AsNoTracking().Where(x => ids.Contains(x.Id)).ToListAsync(token);
+                foreach (var image in images)
+                {
+                    var original = files.SingleOrDefault(x => x.Id == image.FileId);
+                    if (original is null || original.OwnerAccountId != expectedOwner || original.Category != "VEHICLE_IMAGE" || original.DeletedAt != null)
+                        continue;
+                    for (var j = 1; j <= 3; j++)
+                    {
+                        var oldName = $"car-{i+1}-{j}";
+                        if (original.OriginalName != $"demo-fixture-{oldName}.png" || !assets.TryGetValue(oldName, out var oldAsset) ||
+                            !SHA256.HashData(Convert.FromBase64String(oldAsset)).SequenceEqual(original.Sha256)) continue;
+                        var newName = $"catalogue-car-{i+1}-{j}";
+                        image.FileId = await Store(expectedOwner, "VEHICLE_IMAGE", true, newName, assets[newName], token);
+                        count++;
+                        break;
+                    }
+                }
+                if (vehicle.Description == BaseDescription || vehicle.Description == CatalogueDescription(credits[(i+1).ToString()]))
+                    vehicle.Description = $"{vehicle.Brand} {vehicle.Model} {vehicle.ManufactureYear}, {vehicle.SeatingCapacity} chỗ. Ảnh tham khảo dòng xe.";
+            }
+            await db.SaveChangesAsync(token);
+            return count;
+        }, ct);
+        Console.WriteLine($"Catalogue photo repair: {repaired} fixture image links updated.");
+    }
+
+    private static string CatalogueDescription(string credit) =>
+        "Ảnh tham khảo dòng xe, không phải xe cho thuê thật. Ảnh đã được thu nhỏ và chuyển định dạng PNG. Nguồn ảnh: " + credit;
 
     private async Task<ApplicationUser> Account(int n, string login, string name, string password,
         bool emailConfirmed, bool verified, bool owner, bool locked, Guid? admin, DateTimeOffset now,
@@ -186,19 +363,24 @@ public sealed class DemoDataSeeder(AppDbContext db, UserManager<ApplicationUser>
             await stream.WriteAsync(bytes, ct);
         }
     }
-    private async Task<VehicleListing> Vehicle(int i, Guid owner, Guid admin, DateTimeOffset now, Dictionary<string,string> assets, CancellationToken ct)
+    private async Task<VehicleListing> Vehicle(int i, Guid owner, Guid admin, DateTimeOffset now, Dictionary<string,string> assets, CancellationToken ct, string? photoCredit = null)
     {
-        var c = Cars[i]; var identity = new VehicleIdentity { Id = Key(200+i), PhysicalIdentityReference = $"DEMO-VEHICLE-{i+1:00}", CreatedAt = now.AddDays(-30) };
+        var c = Cars[i];
+        var location = i < BaseCarCount ? (Code: "79", City: "TP.HCM") : CatalogueLocations[i-BaseCarCount];
+        var identity = new VehicleIdentity { Id = Key(200+i), PhysicalIdentityReference = $"DEMO-VEHICLE-{i+1:00}", CreatedAt = now.AddDays(-30) };
         var v = new VehicleListing { Id = Key(100+i), VehicleIdentityId = identity.Id, OwnerId = owner,
             LicensePlate = $"DEMO-{i+1:0000}", NormalizedLicensePlate = $"DEMO{i+1:0000}", Brand = c.Brand, Model = c.Model,
             ManufactureYear = c.Year, VehicleType = c.Type, TransmissionType = c.Gear, FuelType = c.Fuel, SeatingCapacity = c.Seats,
-            HourlyRate = c.Hour, DailyRate = c.Day, ProvinceCode = "79", DistrictName = c.District,
-            PickupAddress = $"Điểm nhận xe DEMO {i+1:00}, {c.District}, TP.HCM", Description = "Xe dữ liệu mẫu để kiểm thử. Ảnh minh họa, không phải xe cho thuê thật.",
+            HourlyRate = c.Hour, DailyRate = c.Day, ProvinceCode = location.Code, DistrictName = c.District,
+            PickupAddress = $"Điểm nhận xe DEMO {i+1:00}, {c.District}, {location.City}", Description = photoCredit is null ? BaseDescription : CatalogueDescription(photoCredit),
             ApprovalStatus = ApprovalStatus.Approved, ListingStatus = ListingStatus.Active, InspectionRequired = true, PublishOnApproval = true,
             ApprovalReason = "DEMO", CreatedAt = now.AddDays(-30) };
         db.AddRange(identity, v);
         for (var j=0; j<3; j++)
-            db.Add(new VehicleImage { VehicleId = v.Id, FileId = await Store(owner, "VEHICLE_IMAGE", true, $"car-{i+1}-{j+1}", assets[$"car-{i+1}-{j+1}"], ct), IsPrimary = j==0, SortOrder = j });
+        {
+            var name = photoCredit is null ? $"car-{i+1}-{j+1}" : $"catalogue-car-{i+1}-{j+1}";
+            db.Add(new VehicleImage { VehicleId = v.Id, FileId = await Store(owner, "VEHICLE_IMAGE", true, name, assets[name], ct), IsPrimary = j==0, SortOrder = j });
+        }
         foreach (var type in new[] { VehicleDocumentType.Registration, VehicleDocumentType.Inspection, VehicleDocumentType.CompulsoryInsurance })
             db.Add(new VehicleDocument { VehicleId = v.Id, FileId = await Store(owner, "VEHICLE_DOCUMENT", false, "document", assets["document"], ct),
                 DocumentType = type, DocumentVersion = 1, DocumentStatus = DocumentStatus.Approved, ExpiresOn = AccountPolicy.LocalDate(now).AddYears(2),
