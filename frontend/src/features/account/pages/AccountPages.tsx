@@ -1,5 +1,6 @@
-import { Link, useNavigate } from 'react-router-dom'
-import { useState, type ReactNode } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import './accountPages.css'
 import { clearSession, signOut, updateAccount } from '../../../shared/api/sessionStore'
 import type { AccountProfileDto } from '../../../shared/types/contracts'
 import { accountApi, downloadDocument, request } from '../api/accountApi'
@@ -9,8 +10,8 @@ const verificationLabels: Record<string, string> = { UNVERIFIED: 'Chưa xác min
 const roleLabels: Record<string, string> = { GUEST: 'Khách', RENTER: 'Khách thuê', VEHICLE_OWNER: 'Chủ xe', ADMIN: 'Quản trị viên' }
 
 export function AccountPage() {
-  return <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-    <div><p className="text-sm font-medium text-blue-700">MRcar / Tài khoản</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Tài khoản của tôi</h1><p className="mt-2 text-sm text-slate-600">Quản lý hồ sơ, giấy tờ và bảo mật tài khoản của bạn.</p></div>
+  return <main className="mr-profile-page">
+    <h1 className="mr-profile-title">Tài khoản của tôi</h1>
     <Loaded load={accountApi.me}>{(data, reload) => <Profile data={data} reload={reload}/>}</Loaded>
   </main>
 }
@@ -18,30 +19,16 @@ export function AccountPage() {
 function Profile({data,reload}:{data:AccountProfileDto;reload:()=>void}) {
   const navigate = useNavigate()
   const action = useAction()
-  const [selected, setSelected] = useState<'profile' | 'security' | 'sessions' | 'deactivate' | 'documents' | 'owner'>('profile')
-  const initials = data.displayName.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase() || 'U'
+  const [params] = useSearchParams()
+  const selected = params.get('section') ?? 'profile'
+  const activeSection = ['profile', 'security', 'sessions', 'deactivate', 'documents', 'owner'].includes(selected) ? selected : 'profile'
   const roles = data.effectiveRoles.map(role => roleLabels[role] ?? role).join(' · ')
   const verified = data.verificationStatus === 'VERIFIED'
-  const owner = data.effectiveRoles.includes('VEHICLE_OWNER')
-  const navClass = 'block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-blue-700'
-  return <div className="grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
-    <aside className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:sticky lg:top-4">
-      <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-        <div aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-100 text-lg font-bold text-blue-800">{initials}</div>
-        <div className="min-w-0"><p className="break-words font-semibold">{data.displayName}</p><p className="mt-1 text-xs text-slate-600">{roles || 'Khách'}</p></div>
-      </div>
-      <nav aria-label="Quản lý tài khoản" className="space-y-1">
-        {([
-          ['profile', 'Thông tin cá nhân'], ['documents', 'Hồ sơ CCCD/GPLX'],
-          ['owner', owner ? 'Hồ sơ chủ xe' : 'Đăng ký chủ xe'],
-          ['security', 'Bảo mật tài khoản'], ['sessions', 'Phiên đăng nhập'], ['deactivate', 'Vô hiệu hóa tài khoản'],
-        ] as const).map(([id, label]) => <button key={id} type="button" aria-current={selected === id ? 'page' : undefined} className={`${navClass} w-full text-left ${selected === id ? 'bg-blue-50 text-blue-700' : ''}`} onClick={() => setSelected(id)}>{label}</button>)}
-      </nav>
-      <button type="button" className={`${secondary} w-full text-red-700`} disabled={action.busy} onClick={()=>void action.run(async()=>{await signOut(false);navigate('/login')})}>Đăng xuất</button>
-      <ErrorNotice text={action.error}/>
-    </aside>
+  // Account sections are selected by the shared sidebar.
+  return <div className="mr-profile-content">
+    <ErrorNotice text={action.error}/>
     <div className="min-w-0 space-y-5">
-      {selected === 'profile' && <section id="profile" className={`${panel} scroll-mt-4`}>
+      {activeSection === 'profile' && <section id="profile" className={`${panel} scroll-mt-4`}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4"><div><h2 className="text-xl font-semibold">Thông tin cá nhân</h2><p className="mt-1 text-sm text-slate-600">Cập nhật thông tin liên hệ của bạn.</p></div><span className={`rounded-full px-3 py-1 text-xs font-medium ${verified ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>{verificationLabels[data.verificationStatus] ?? data.verificationStatus}</span></div>
         <div className="grid gap-3 rounded-lg bg-slate-50 p-4 text-sm sm:grid-cols-2">
           <div className="min-w-0"><p className="text-slate-500">Email</p><p className="mt-1 break-all font-medium">{data.email}</p><p className={`mt-1 text-xs ${data.emailVerified ? 'text-emerald-700' : 'text-amber-700'}`}>{data.emailVerified ? 'Email đã xác minh' : 'Chưa xác minh email'}</p></div>
@@ -51,15 +38,15 @@ function Profile({data,reload}:{data:AccountProfileDto;reload:()=>void}) {
         <ActionForm label="Lưu hồ sơ" onSubmit={async d=>{const profile=await request<AccountProfileDto>('/account/me','PATCH',{displayName:getText(d,'displayName'),phone:getText(d,'phone')||null,version:data.version});updateAccount(profile);reload()}}><div className="grid gap-4 sm:grid-cols-2"><Input label="Tên hiển thị" name="displayName" initial={data.displayName} maxLength={100}/><Input label="Điện thoại" name="phone" initial={data.phone??''} required={false} maxLength={32}/></div></ActionForm>
         <div className="border-t border-slate-100 pt-4"><button type="button" className={`${secondary} text-sm`} disabled={action.busy} onClick={()=>void action.run(async()=>{updateAccount(await accountApi.me());reload()})}>Cập nhật quyền hiện tại</button></div>
       </section>}
-      {selected === 'security' && <section id="security" className="scroll-mt-4 space-y-4">
+      {activeSection === 'security' && <section id="security" className="scroll-mt-4 space-y-4">
         <h2 className="text-xl font-semibold">Bảo mật tài khoản</h2>
         <div className={panel}><h3 className="font-semibold">Đổi mật khẩu</h3><p className="text-sm text-slate-600">Bạn sẽ cần đăng nhập lại sau khi đổi mật khẩu.</p><ActionForm autoComplete="off" label="Đổi mật khẩu" onSubmit={async d=>{await request('/account/change-password','POST',{currentPassword:getText(d,'current'),newPassword:getText(d,'next')});clearSession();navigate('/login')}}><Input label="Mật khẩu hiện tại" name="current" type="password" autoComplete="current-password" manualEntry maxLength={128}/><Input label="Mật khẩu mới" name="next" type="password" autoComplete="new-password" manualEntry maxLength={128}/></ActionForm></div>
         <div className={panel}><h3 className="font-semibold">Đổi email</h3><ActionForm autoComplete="off" label="Gửi mã vào email mới" onSubmit={async d=>{const email=getText(d,'newEmail').trim().toLowerCase();await request('/account/email-change','POST',{newEmail:email,currentPassword:getText(d,'emailChangePassword')});navigate('/account/email-change/confirm',{state:{email}})}}><Input label="Email mới" name="newEmail" type="email" autoComplete="off" manualEntry/><Input label="Mật khẩu hiện tại" name="emailChangePassword" type="password" autoComplete="off" manualEntry maxLength={128}/></ActionForm><Link to="/account/email-change/confirm" className="text-sm text-blue-700 underline">Xác nhận mã email mới</Link></div>
       </section>}
-      {selected === 'sessions' && <section id="sessions" className={`${panel} scroll-mt-4`}><h2 className="text-xl font-semibold">Phiên đăng nhập</h2><p className="text-sm text-slate-600">Đăng xuất khỏi thiết bị hiện tại hoặc tất cả thiết bị.</p><div className="flex flex-wrap gap-2"><button className={secondary} disabled={action.busy} onClick={()=>void action.run(async()=>{await signOut(false);navigate('/login')})}>Đăng xuất</button><button className={secondary} disabled={action.busy} onClick={()=>void action.run(async()=>{await signOut(true);navigate('/login')})}>Đăng xuất mọi phiên</button></div><ErrorNotice text={action.error}/></section>}
-      {selected === 'deactivate' && <section id="deactivate" className={`${panel} scroll-mt-4 border-red-200`}><h2 className="text-xl font-semibold text-red-800">Vô hiệu hóa tài khoản</h2><p className="text-sm text-slate-600">Không xóa lịch sử; hệ thống kiểm tra nghĩa vụ trước khi thực hiện.</p><ActionForm autoComplete="off" label="Vô hiệu hóa" onSubmit={async d=>{if(!window.confirm('Xác nhận vô hiệu hóa tài khoản?'))return;await request('/account/deactivate','POST',{reason:getText(d,'deactivationReason'),reauthProof:getText(d,'deactivationPassword')});clearSession();navigate('/login')}}><Input name="deactivationReason" label="Lý do" autoComplete="off" manualEntry maxLength={1000}/><Input name="deactivationPassword" type="password" autoComplete="off" manualEntry label="Xác thực mật khẩu" maxLength={128}/></ActionForm></section>}
-      {selected === 'documents' && <IdentityDocumentsPage embedded/>}
-      {selected === 'owner' && <OwnerApplicationsPage embedded/>}
+      {activeSection === 'sessions' && <section id="sessions" className={`${panel} scroll-mt-4`}><h2 className="text-xl font-semibold">Phiên đăng nhập</h2><p className="text-sm text-slate-600">Đăng xuất khỏi thiết bị hiện tại hoặc tất cả thiết bị.</p><div className="flex flex-wrap gap-2"><button className={secondary} disabled={action.busy} onClick={()=>void action.run(async()=>{await signOut(false);navigate('/login')})}>Đăng xuất</button><button className={secondary} disabled={action.busy} onClick={()=>void action.run(async()=>{await signOut(true);navigate('/login')})}>Đăng xuất mọi phiên</button></div><ErrorNotice text={action.error}/></section>}
+      {activeSection === 'deactivate' && <section id="deactivate" className={`${panel} scroll-mt-4 border-red-200`}><h2 className="text-xl font-semibold text-red-800">Vô hiệu hóa tài khoản</h2><p className="text-sm text-slate-600">Không xóa lịch sử; hệ thống kiểm tra nghĩa vụ trước khi thực hiện.</p><ActionForm autoComplete="off" label="Vô hiệu hóa" onSubmit={async d=>{if(!window.confirm('Xác nhận vô hiệu hóa tài khoản?'))return;await request('/account/deactivate','POST',{reason:getText(d,'deactivationReason'),reauthProof:getText(d,'deactivationPassword')});clearSession();navigate('/login')}}><Input name="deactivationReason" label="Lý do" autoComplete="off" manualEntry maxLength={1000}/><Input name="deactivationPassword" type="password" autoComplete="off" manualEntry label="Xác thực mật khẩu" maxLength={128}/></ActionForm></section>}
+      {activeSection === 'documents' && <IdentityDocumentsPage embedded/>}
+      {activeSection === 'owner' && <OwnerApplicationsPage embedded/>}
     </div>
   </div>
 }

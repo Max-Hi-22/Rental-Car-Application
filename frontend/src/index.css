@@ -1,1 +1,192 @@
+
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+@import "@fontsource/be-vietnam-pro/800.css";
+
 @import "tailwindcss";
+
+/* =========================================
+   MRCAR - DESIGN SYSTEM
+   ========================================= */
+
+@theme {
+  --font-sans: "Be Vietnam Pro", Arial, sans-serif;
+}
+
+:root {
+  /* Brand colors */
+  --mr-primary: #075f7d;
+  --mr-primary-hover: #064b64;
+  --mr-primary-light: #a2e7f2;
+
+  /* Background colors */
+  --mr-background: #f4f6f8;
+  --mr-surface: #ffffff;
+  --mr-surface-blue: #e4f6fb;
+  --mr-active: #d6f3f8;
+
+  /* Text colors */
+  --mr-text: #132f40;
+  --mr-text-secondary: #526b7a;
+  --mr-text-muted: #64748b;
+
+  /* Borders */
+  --mr-border: #d9e3e9;
+
+  /* Border radius */
+  --mr-radius-sm: 8px;
+  --mr-radius-md: 12px;
+  --mr-radius-lg: 18px;
+  --mr-radius-xl: 24px;
+
+  /* Shadows */
+  --mr-shadow-sm: 0 2px 8px rgba(19, 47, 64, 0.04);
+  --mr-shadow-md: 0 8px 24px rgba(19, 47, 64, 0.08);
+
+  /* Animation */
+  --mr-transition: 180ms ease;
+
+  font-family: "Be Vietnam Pro", Arial, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  color: var(--mr-text);
+  background: var(--mr-background);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--mr-primary);
+  outline-offset: 3px;
+}
+
+::selection {
+  color: var(--mr-text);
+  background: var(--mr-primary-light);
+}
+
+/* =========================================
+   REUSABLE LIQUID GLASS
+   ========================================= */
+
+.mr-glass {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: var(--mr-radius-lg);
+
+  box-shadow:
+    0 8px 24px rgba(19, 47, 64, 0.08),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9);
+}
+
+/* =========================================
+   REUSABLE BUTTONS
+   ========================================= */
+
+.mr-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  min-height: 42px;
+  padding: 10px 18px;
+
+  border-radius: var(--mr-radius-sm);
+
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+
+  transition:
+    background var(--mr-transition),
+    border-color var(--mr-transition),
+    box-shadow var(--mr-transition),
+    transform var(--mr-transition);
+}
+
+.mr-button-primary {
+  background: var(--mr-primary);
+  color: white;
+  border: 1px solid var(--mr-primary);
+}
+
+.mr-button-primary:hover:not(:disabled) {
+  background: var(--mr-primary-hover);
+  border-color: var(--mr-primary-hover);
+}
+
+.mr-button-secondary {
+  background: var(--mr-surface);
+  color: var(--mr-primary);
+  border: 1px solid var(--mr-border);
+}
+
+.mr-button-secondary:hover:not(:disabled) {
+  background: var(--mr-surface-blue);
+  border-color: var(--mr-primary);
+}
+
+.mr-button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.mr-button:disabled {
+  opacity: 0.5;
+}
+
+/* =========================================
+   REUSABLE CARDS
+   ========================================= */
+
+.mr-card {
+  background: var(--mr-surface);
+  border: 1px solid var(--mr-border);
+  border-radius: var(--mr-radius-md);
+  box-shadow: var(--mr-shadow-sm);
+}
+
+/* =========================================
+   ACCESSIBILITY
+   ========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .mr-button {
+    transition: none;
+  }
+
+  .mr-button:active:not(:disabled) {
+    transform: none;
+  }
+}
