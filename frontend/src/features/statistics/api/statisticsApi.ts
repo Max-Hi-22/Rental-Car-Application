@@ -1,5 +1,4 @@
-﻿
-import { apiRequest } from '../../../shared/api/apiClient'
+﻿import { apiRequest } from '../../../shared/api/apiClient'
 import { vehicleApi } from '../../vehicle/vehicleApi'
 import type { StatisticsDashboardDto } from '../../../shared/types/contracts'
 import type { StatisticsGroupBy } from '../../../shared/types/enums'
@@ -12,6 +11,14 @@ export interface OwnerStatisticsFilter {
     vehicleId?: string
 }
 
+export interface AdminStatisticsFilter {
+    fromDate: string
+    toDate: string
+    groupBy?: StatisticsGroupBy
+    vehicleId?: string
+    ownerId?: string
+}
+
 async function readData<T>(path: string, signal?: AbortSignal): Promise<T> {
     const result = await apiRequest<T>(path, { signal })
 
@@ -22,7 +29,7 @@ async function readData<T>(path: string, signal?: AbortSignal): Promise<T> {
     return result.data
 }
 
-function queryString(filter: OwnerStatisticsFilter): string {
+function queryString(filter: OwnerStatisticsFilter | AdminStatisticsFilter): string {
     const params = new URLSearchParams()
 
     params.set('fromDate', filter.fromDate)
@@ -30,6 +37,9 @@ function queryString(filter: OwnerStatisticsFilter): string {
 
     if (filter.groupBy) params.set('groupBy', filter.groupBy)
     if (filter.vehicleId) params.set('vehicleId', filter.vehicleId)
+    if ('ownerId' in filter && filter.ownerId) {
+        params.set('ownerId', filter.ownerId)
+    }
 
     return `?${params.toString()}`
 }
@@ -65,6 +75,15 @@ export const statisticsApi = {
     ) =>
         readData<StatisticsDashboardDto>(
             `/owner/statistics/dashboard${queryString(filter)}`,
+            signal,
+        ),
+
+    adminDashboard: (
+        filter: AdminStatisticsFilter,
+        signal?: AbortSignal,
+    ) =>
+        readData<StatisticsDashboardDto>(
+            `/admin/statistics/dashboard${queryString(filter)}`,
             signal,
         ),
 
