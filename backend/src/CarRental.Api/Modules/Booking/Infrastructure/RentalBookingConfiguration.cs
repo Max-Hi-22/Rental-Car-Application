@@ -61,6 +61,10 @@ public sealed class RentalBookingConfiguration : IEntityTypeConfiguration<Rental
         e.Property(x => x.HoldExpiresAt).HasColumnName("hold_expires_at");
         e.Property(x => x.ConfirmedAt).HasColumnName("confirmed_at");
         e.Property(x => x.StartedAt).HasColumnName("started_at");
+        e.Property(x => x.TripFlowVersion).HasColumnName("trip_flow_version").HasDefaultValue(1);
+        e.Property(x => x.PickupReadyAt).HasColumnName("pickup_ready_at");
+        e.Property(x => x.ReturnReadyAt).HasColumnName("return_ready_at");
+        e.Property(x => x.CollateralReturned).HasColumnName("collateral_returned");
         e.Property(x => x.CompletedAt).HasColumnName("completed_at");
         e.Property(x => x.CancelledAt).HasColumnName("cancelled_at");
         e.Property(x => x.CancellationReasonCode).HasColumnName("cancellation_reason_code").HasConversion(new WireEnumValueConverter<CancellationReasonCode>()).HasColumnType("varchar(48)");

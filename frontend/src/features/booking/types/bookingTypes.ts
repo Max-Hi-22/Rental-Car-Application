@@ -15,6 +15,10 @@ export interface BookingDetailDto extends BookingSummaryDto {
   statusHistory: BookingHistoryDto[]
   paymentSummary: PaymentSummaryDto
   allowedActions: string[]
+  tripFlowVersion?: number
+  pickupReadyAt?: string | null
+  returnReadyAt?: string | null
+  collateralReturned?: boolean | null
 }
 export interface BookingExceptionDto {
   exceptionId: string; bookingId: string; exceptionType: ExceptionType; exceptionStatus: BookingExceptionStatus

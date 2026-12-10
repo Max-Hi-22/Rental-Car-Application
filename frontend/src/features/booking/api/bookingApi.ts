@@ -25,6 +25,7 @@ export const bookingApi = {
   list: (view: BookingView, filters: Record<string, string | number | undefined>, signal?: AbortSignal) => readData<PagedDto<BookingSummaryDto>>(`${view === 'renter' ? '/bookings/my' : `/${view}/bookings`}${queryString(filters)}`, { signal }),
   detail: (id: string, signal?: AbortSignal) => readData<BookingDetailDto>(bookingPath(id), { signal }),
   simulateTrip: (id: string, start: boolean) => write<BookingDetailDto>(`/development${bookingPath(id)}/trip/${start ? 'start' : 'complete'}`, 'POST'),
+  confirmReturn: (id: string, vehicleReceived: boolean, collateralReturned: boolean, damageReported: boolean, reason: string) => write<BookingDetailDto>(`/owner${bookingPath(id)}/complete`, 'POST', { vehicleReceived, collateralReturned, damageReported, reason }),
   respond: (id: string, accept: boolean, reason: string, key: string) => write<BookingDetailDto>(`/owner${bookingPath(id)}/${accept ? 'accept' : 'reject'}`, 'POST', accept ? undefined : { reason }, key),
   estimate: (id: string) => readData<CancellationEstimateDto>(`${bookingPath(id)}/cancellation-estimate`),
   cancel: (id: string, reason: string, estimate: CancellationEstimateDto, acknowledgeProvisional: boolean) => write<BookingDetailDto>(`${bookingPath(id)}/cancel`, 'POST', { reason, acceptedFeeAmount: estimate.cancellationFeeAmount, estimatePolicyVersion: estimate.cancellationPolicyVersion, acknowledgeProvisional }),

@@ -89,7 +89,7 @@ public sealed class BookingRulesTests
     [InlineData(BookingStatus.Accepted, BookingStatus.Confirmed, TransitionSource.Renter, false, false)]
     [InlineData(BookingStatus.Confirmed, BookingStatus.InProgress, TransitionSource.SystemSchedule, false, true)]
     [InlineData(BookingStatus.InProgress, BookingStatus.Completed, TransitionSource.SystemSchedule, false, true)]
-    [InlineData(BookingStatus.InProgress, BookingStatus.Completed, TransitionSource.Owner, false, false)]
+    [InlineData(BookingStatus.InProgress, BookingStatus.Completed, TransitionSource.Owner, false, true)]
     [InlineData(BookingStatus.Expired, BookingStatus.Confirmed, TransitionSource.SystemPayment, false, false)]
     [InlineData(BookingStatus.Cancelled, BookingStatus.Confirmed, TransitionSource.SystemPayment, false, false)]
     [InlineData(BookingStatus.Completed, BookingStatus.Cancelled, TransitionSource.AdminException, false, false)]

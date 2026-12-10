@@ -13,6 +13,7 @@ export function errorText(error: unknown): string {
     if (error.status === 403) return 'Tài khoản không có quyền thực hiện.'
     if (error.status === 503) return 'Dịch vụ phụ thuộc chưa sẵn sàng. Vui lòng thử lại.'
     if (error.errors.some(e => e.code === 'DEMO_TRIP_DISABLED')) return 'Công cụ kiểm thử chuyến thuê chưa được bật.'
+    if (error.errors.some(e => e.code === 'ANOTHER_TRIP_IN_PROGRESS')) return 'Xe vẫn đang được thuê ở chuyến khác. Vui lòng chờ chủ xe nhận lại xe trước khi tiếp tục.'
     if (error.errors.some(e => e.code === 'DEMO_TRIP_NOT_ELIGIBLE')) return 'Chuyến thuê chưa đủ điều kiện mô phỏng. Kiểm tra trạng thái, khoản ứng trước, lịch xe và sự cố; sau đó tải lại.'
     if (error.errors.some(e => e.code === 'VEHICLE_SCHEDULE_CONFLICT')) return 'Khung giờ đã chọn bị trùng với lịch bận của xe. Vui lòng chọn lại thời gian.'
     if (error.errors.some(e => e.code === 'VEHICLE_INCOMPLETE')) return 'Hồ sơ xe chưa đầy đủ hoặc giấy tờ không hợp lệ. Hãy tải lại trang và kiểm tra danh sách điều kiện gửi duyệt.'

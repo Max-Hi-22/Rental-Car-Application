@@ -17,10 +17,16 @@ import { useLoad } from '../components/useBookingLoad'
 import { QuoteAmounts } from './BookingCheckoutPage'
 import { BookingReviewPanel } from '../components/BookingReviewPanel'
 import { BookingExceptionPanel } from '../components/BookingExceptionPanel'
+import { BookingReturnPanel } from '../components/BookingReturnPanel'
 import type { BookingDetailDto, BookingView } from '../types/bookingTypes'
 import { useConfirmDialog } from '../../../shared/components/useConfirmDialog'
 import { CancellationPolicyNotice } from '../components/CancellationPolicyNotice'
 import { BookingPaymentPanel } from '../../payment/components/BookingPaymentPanel'
+
+function waitingForTripStart(booking: BookingDetailDto) {
+  return booking.tripFlowVersion === 2 && Boolean(booking.pickupReadyAt) &&
+    booking.bookingStatus === 'CONFIRMED' && booking.paymentStatus === 'FULLY_PAID' && !booking.hasBlockingException
+}
 
 export function BookingDetailPage({ view }: { view: BookingView }) {
   const { bookingId = '' } = useParams()
@@ -31,7 +37,9 @@ export function BookingDetailPage({ view }: { view: BookingView }) {
     [bookingId]
   )
 
-  const state = useLoad(load, revision)
+  // Refresh only the data while waiting; do not unmount the booking or its forms.
+  const state = useLoad(load, revision, waitingForTripStart)
+  const reload = useCallback(() => setRevision(n => n + 1), [])
 
   return (
     <main className="mx-auto max-w-5xl space-y-5 p-6">
@@ -43,6 +51,12 @@ export function BookingDetailPage({ view }: { view: BookingView }) {
       </Link>
 
       <ErrorNotice error={state.error} />
+      {state.pollExhausted && state.data && waitingForTripStart(state.data) && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          Đã thanh toán đủ nhưng chuyến thuê chưa bắt đầu. Xe có thể vẫn đang được thuê ở chuyến khác hoặc chưa đủ điều kiện bàn giao. Hệ thống đã tạm dừng tự kiểm tra trạng thái.
+          <button type="button" className={`${secondary} ml-2`} onClick={reload}>Cập nhật trạng thái</button>
+        </div>
+      )}
 
       {state.loading && (
         <p role="status">Đang tải chuyến thuê…</p>
@@ -53,7 +67,7 @@ export function BookingDetailPage({ view }: { view: BookingView }) {
           key={`${bookingId}-${revision}`}
           booking={state.data}
           view={view}
-          reload={() => setRevision(n => n + 1)}
+          reload={reload}
         />
       )}
     </main>
@@ -294,6 +308,7 @@ function DetailContent({
 
         <BookingPaymentPanel
           bookingId={b.bookingId}
+          tripFlowVersion={b.tripFlowVersion}
           isRenter={renter}
           allowedActions={b.allowedActions}
           initialSummary={b.paymentSummary}
@@ -318,20 +333,22 @@ function DetailContent({
             </p>
             {b.allowedActions.includes('DEMO_START_TRIP') && (
               <button className={button} disabled={busy} onClick={async () => {
-                if (await confirm('Mô phỏng đến giờ nhận xe và bắt đầu chuyến thuê?')) {
+                if (await confirm((b.tripFlowVersion ?? 1) >= 2 ? 'Mô phỏng đến giờ nhận xe để mở thanh toán phần còn lại?' : 'Mô phỏng đến giờ nhận xe và bắt đầu chuyến thuê?')) {
                   void run(() => bookingApi.simulateTrip(b.bookingId, true))
                 }
-              }}>Bắt đầu chuyến thuê (mô phỏng)</button>
+              }}>{(b.tripFlowVersion ?? 1) >= 2 ? 'Đến thời điểm nhận xe (mô phỏng)' : 'Bắt đầu chuyến thuê (mô phỏng)'}</button>
             )}
             {b.allowedActions.includes('DEMO_COMPLETE_TRIP') && (
               <button className={button} disabled={busy} onClick={async () => {
-                if (await confirm('Mô phỏng kết thúc chuyến thuê để mở thanh toán phần còn lại?')) {
+                if (await confirm((b.tripFlowVersion ?? 1) >= 2 ? 'Mô phỏng đến giờ trả xe để chủ xe xác nhận hoàn thành?' : 'Mô phỏng kết thúc chuyến thuê để mở thanh toán phần còn lại?')) {
                   void run(() => bookingApi.simulateTrip(b.bookingId, false))
                 }
-              }}>Hoàn thành chuyến thuê (mô phỏng)</button>
+              }}>{(b.tripFlowVersion ?? 1) >= 2 ? 'Đến thời điểm trả xe (mô phỏng)' : 'Hoàn thành chuyến thuê (mô phỏng)'}</button>
             )}
           </div>
         )}
+
+        <BookingReturnPanel booking={b} view={view} reload={reload}/>
 
         {/* Accept booking */}
         {owner && b.allowedActions.includes('ACCEPT') && (

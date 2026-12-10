@@ -43,6 +43,11 @@ public sealed class RentalBooking
     public DateTimeOffset? HoldExpiresAt { get; set; }
     public DateTimeOffset? ConfirmedAt { get; set; }
     public DateTimeOffset? StartedAt { get; set; }
+    // Existing rows remain on v1. Only new bookings use pickup payment and owner return confirmation.
+    public int TripFlowVersion { get; init; } = 1;
+    public DateTimeOffset? PickupReadyAt { get; set; }
+    public DateTimeOffset? ReturnReadyAt { get; set; }
+    public bool? CollateralReturned { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
     public DateTimeOffset? CancelledAt { get; set; }
     public CancellationReasonCode? CancellationReasonCode { get; set; }

@@ -87,6 +87,7 @@ const paymentErrorMessages: Record<string, string> = {
   PAYMENT_ALREADY_APPLIED: 'Khoản thanh toán này đã được ghi nhận trước đó.',
   PAYMENT_SESSION_ACTIVE: 'Đang có một phiên thanh toán hoạt động. Vui lòng hoàn tất hoặc chờ phiên hết hạn.',
   PAYMENT_RECONCILIATION_PENDING: 'Có phiên thanh toán trước đó đang chờ đối soát với cổng thanh toán.',
+  ANOTHER_TRIP_IN_PROGRESS: 'Xe vẫn đang được thuê ở chuyến khác. Chưa thể thanh toán phần còn lại.',
   PAYMENT_NOT_ELIGIBLE: 'Chuyến thuê hiện không đủ điều kiện thực hiện khoản thanh toán này.',
   REFUND_RETRY_NOT_SAFE: 'Chỉ có thể gửi lại yêu cầu hoàn tiền khi giao dịch hoàn trước đó đã thất bại hoàn toàn.',
   GATEWAY_UNAVAILABLE: 'Không thể kết nối tới cổng thanh toán VNPAY. Vui lòng thử lại sau.',

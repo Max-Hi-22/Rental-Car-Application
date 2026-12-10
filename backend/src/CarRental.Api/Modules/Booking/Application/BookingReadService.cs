@@ -19,7 +19,8 @@ public sealed record BookingDetailDto(Guid BookingId, Guid VehicleId, Guid? Rent
     bool CollateralAcknowledged, string? PickupAddress, BookingParticipantContact? ParticipantContact,
     DateTimeOffset? ConfirmedAt, DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt, DateTimeOffset? CancelledAt,
     CancellationReasonCode? CancellationReasonCode, IReadOnlyList<BookingHistoryDto> StatusHistory,
-    PaymentSummaryDto PaymentSummary, IReadOnlyList<string> AllowedActions);
+    PaymentSummaryDto PaymentSummary, IReadOnlyList<string> AllowedActions, int TripFlowVersion = 1,
+    DateTimeOffset? PickupReadyAt = null, DateTimeOffset? ReturnReadyAt = null, bool? CollateralReturned = null);
 
 public static class BookingReadPolicy
 {
@@ -142,6 +143,8 @@ public sealed class BookingReadService(AppDbContext db, IServiceProvider service
         // Server advertises available actions; the target service still revalidates every write.
         var isRenter = actorId == b.RenterId;
         var isOwner = actorId == b.OwnerId && effectiveOwner;
+        if (isOwner && !admin && TripReturnPolicy.CanConfirmReturn(b, clock.UtcNow, services.GetService<BookingTripSimulation>()?.Enabled == true)
+            && TripReturnPolicy.FullyPaid(b, payment)) actions.Add("CONFIRM_RETURN");
         if ((isRenter || isOwner) && ExceptionPolicy.CanReport(b.BookingStatus, b.CompletedAt, clock.UtcNow))
         {
             actions.Add("REPORT_EXCEPTION");
@@ -177,6 +180,6 @@ public sealed class BookingReadService(AppDbContext db, IServiceProvider service
             s.BookingStatus, s.PaymentStatus, s.TotalRentalFee, s.Currency, s.ResponseDeadlineAt, s.HoldExpiresAt,
             s.HasBlockingException, s.CreatedAt, s.Version, price, BookingReadPolicy.ProjectVehicle(b, showPickup),
             b.CollateralType, b.CollateralAcknowledged, showPickup ? b.PickupAddressSnapshot : null, contact,
-            b.ConfirmedAt, b.StartedAt, b.CompletedAt, b.CancelledAt, b.CancellationReasonCode, history, payment, actions);
+            b.ConfirmedAt, b.StartedAt, b.CompletedAt, b.CancelledAt, b.CancellationReasonCode, history, payment, actions, b.TripFlowVersion, b.PickupReadyAt, b.ReturnReadyAt, b.CollateralReturned);
     }
 }

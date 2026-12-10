@@ -62,7 +62,6 @@ public sealed class PaymentSummaryService(
 
         var advanceEligibility = await bookings.GetPaymentEligibilityAsync(bookingId, PaymentKind.Advance, cancellationToken);
         var remainingEligibility = await bookings.GetPaymentEligibilityAsync(bookingId, PaymentKind.Remaining, cancellationToken);
-        var hasBlocking = advanceEligibility.HasBlockingException || remainingEligibility.HasBlockingException;
 
                 // Booking only reports whether the booking state allows payment; amounts already applied are filtered here.
         var advanceOpen = appliedAdvance < snapshot.AdvancePaymentAmount;
@@ -72,13 +71,11 @@ public sealed class PaymentSummaryService(
         var kinds = new List<PaymentKind>();
         if (advanceEligibility.IsEligible && advanceOpen) kinds.Add(PaymentKind.Advance);
         if (remainingEligibility.IsEligible && remainingOpen) kinds.Add(PaymentKind.Remaining);
-        var payable = PaymentStatusPolicy.Payable(
-            snapshot.BookingStatus, hasBlocking,
-            snapshot.AdvancePaymentAmount, appliedAdvance,
-            snapshot.RemainingRentalFee, appliedRemaining);
+        var payable = kinds.Contains(PaymentKind.Advance) ? snapshot.AdvancePaymentAmount - appliedAdvance :
+            kinds.Contains(PaymentKind.Remaining) ? snapshot.RemainingRentalFee - appliedRemaining : 0;
 
-        var remainingDueAt = snapshot.CompletedAt;
-        var remainingUnpaid = snapshot.BookingStatus == BookingStatus.Completed
+        var remainingDueAt = snapshot.TripFlowVersion >= 2 ? snapshot.PickupReadyAt : snapshot.CompletedAt;
+        var remainingUnpaid = snapshot.TripFlowVersion >= 2 ? false : snapshot.BookingStatus == BookingStatus.Completed
             && appliedRemaining < snapshot.RemainingRentalFee;
         var overdue = remainingUnpaid && remainingDueAt is not null
             && clock.UtcNow >= remainingDueAt.Value + PaymentStatusPolicy.RemainingOverdueAfter;

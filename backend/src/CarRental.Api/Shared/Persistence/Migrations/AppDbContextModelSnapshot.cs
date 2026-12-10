@@ -672,7 +672,7 @@ namespace CarRental.Api.Shared.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_booking_exception_status", "[exception_status] IN ('OPEN','RESOLVED','DISMISSED')");
 
-                            t.HasCheckConstraint("CK_booking_exception_type", "[exception_type] IN ('RENTER_NO_SHOW','OWNER_NO_SHOW','VEHICLE_MISMATCH','COLLATERAL_UNAVAILABLE','VEHICLE_UNAVAILABLE','ELIGIBILITY_FAILED','TRIP_OVERDUE','TRIP_EARLY_END','FALSE_TRIP_STATUS','OTHER')");
+                            t.HasCheckConstraint("CK_booking_exception_type", "[exception_type] IN ('RENTER_NO_SHOW','OWNER_NO_SHOW','VEHICLE_MISMATCH','COLLATERAL_UNAVAILABLE','VEHICLE_UNAVAILABLE','ELIGIBILITY_FAILED','TRIP_OVERDUE','TRIP_EARLY_END','FALSE_TRIP_STATUS','OTHER','VEHICLE_DAMAGE','COLLATERAL_NOT_RETURNED')");
                         });
                 });
 
@@ -904,6 +904,10 @@ namespace CarRental.Api.Shared.Persistence.Migrations
                         .HasColumnType("varchar(32)")
                         .HasColumnName("collateral_policy_version");
 
+                    b.Property<bool?>("CollateralReturned")
+                        .HasColumnType("bit")
+                        .HasColumnName("collateral_returned");
+
                     b.Property<string>("CollateralType")
                         .IsRequired()
                         .HasColumnType("varchar(48)")
@@ -961,6 +965,10 @@ namespace CarRental.Api.Shared.Persistence.Migrations
                         .HasColumnType("nvarchar(250)")
                         .HasColumnName("pickup_address_snapshot");
 
+                    b.Property<DateTimeOffset?>("PickupReadyAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("pickup_ready_at");
+
                     b.Property<string>("PricingMode")
                         .IsRequired()
                         .HasColumnType("varchar(48)")
@@ -995,6 +1003,10 @@ namespace CarRental.Api.Shared.Persistence.Migrations
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("response_deadline_at");
 
+                    b.Property<DateTimeOffset?>("ReturnReadyAt")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("return_ready_at");
+
                     b.Property<DateTimeOffset>("ScheduledEndAt")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("scheduled_end_at");
@@ -1018,6 +1030,12 @@ namespace CarRental.Api.Shared.Persistence.Migrations
                     b.Property<string>("TransitionSource")
                         .HasColumnType("varchar(48)")
                         .HasColumnName("transition_source");
+
+                    b.Property<int>("TripFlowVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1)
+                        .HasColumnName("trip_flow_version");
 
                     b.Property<long>("UnitRate")
                         .HasColumnType("bigint")

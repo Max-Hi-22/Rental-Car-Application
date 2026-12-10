@@ -39,6 +39,7 @@ public static class BookingSnapshotFactory
         return new RentalBooking
         {
             Id = Guid.NewGuid(), RenterId = renterId, OwnerId = vehicle.OwnerId,
+            TripFlowVersion = 2,
             VehicleId = vehicle.VehicleId, VehicleIdentityId = vehicle.VehicleIdentityId, QuoteId = quote.QuoteId,
             ScheduledStartAt = start, ScheduledEndAt = end, PricingMode = quote.PricingMode,
             DurationMinutes = quote.DurationMinutes, BillableUnits = quote.BillableUnits, UnitRate = quote.UnitRate,

@@ -60,7 +60,7 @@ public static class BookingRules
         (BookingStatus.Accepted or BookingStatus.Confirmed or BookingStatus.InProgress or BookingStatus.Completed,
             BookingStatus.Cancelled, TransitionSource.AdminException) => verifiedNoTrip,
         (BookingStatus.Confirmed, BookingStatus.InProgress, TransitionSource.SystemSchedule or TransitionSource.AdminException) => true,
-        (BookingStatus.InProgress, BookingStatus.Completed, TransitionSource.SystemSchedule or TransitionSource.AdminException) => true,
+        (BookingStatus.InProgress, BookingStatus.Completed, TransitionSource.SystemSchedule or TransitionSource.AdminException or TransitionSource.Owner) => true,
         _ => false
     };
 

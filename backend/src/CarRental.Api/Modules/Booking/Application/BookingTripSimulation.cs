@@ -16,11 +16,11 @@ public static class BookingTripSimulationPolicy
         string.Equals(database, DemoDataSeeder.DatabaseName, StringComparison.OrdinalIgnoreCase);
 
     public static string? Action(RentalBooking b, Guid actor, bool blocking, bool simulatedAdvance) =>
-        actor == Guid.Empty || actor != b.RenterId || blocking || !simulatedAdvance || b.ConfirmedAt is null
+        actor == Guid.Empty || actor != b.RenterId || (blocking && !(b.TripFlowVersion >= 2 && b.BookingStatus == BookingStatus.InProgress)) || !simulatedAdvance || b.ConfirmedAt is null
             ? null : b.BookingStatus switch
             {
-                BookingStatus.Confirmed when b.StartedAt is null => "DEMO_START_TRIP",
-                BookingStatus.InProgress when b.StartedAt.HasValue && b.CompletedAt is null => "DEMO_COMPLETE_TRIP",
+                BookingStatus.Confirmed when b.StartedAt is null && (b.TripFlowVersion < 2 || b.PickupReadyAt is null) => "DEMO_START_TRIP",
+                BookingStatus.InProgress when b.StartedAt.HasValue && b.CompletedAt is null && (b.TripFlowVersion < 2 || b.ReturnReadyAt is null) => "DEMO_COMPLETE_TRIP",
                 _ => null
             };
 }
@@ -59,25 +59,45 @@ public sealed class BookingTripSimulation(AppDbContext db, IWebHostEnvironment e
             await store.LockIdsAsync("payment", [b.Id], token);
             var blocking = await store.BlockedAsync(b.Id, token) ||
                 await db.Set<VehicleSafetyBlock>().AnyAsync(x => x.BookingId == b.Id && x.ReleasedAt == null, token);
+            BookingRequestException Reject(string reason)
+            {
+                services.GetRequiredService<ILogger<BookingTripSimulation>>().LogWarning(
+                    "[MRcar Skip] Booking {BookingId}, version {Version}, start={Start}: {Reason}",
+                    b.Id, b.TripFlowVersion, start, reason);
+                return new BookingRequestException(reason == "ANOTHER_TRIP_IN_PROGRESS" ? reason : "DEMO_TRIP_NOT_ELIGIBLE", 409);
+            }
             var expected = start ? "DEMO_START_TRIP" : "DEMO_COMPLETE_TRIP";
             if (BookingTripSimulationPolicy.Action(b, actor, blocking, await HasProofAsync(b, token)) != expected)
-                throw new BookingRequestException("DEMO_TRIP_NOT_ELIGIBLE", 409);
+                throw Reject(blocking ? "BLOCKING_EXCEPTION_OR_SAFETY_BLOCK" : "ACTION_OR_SIMULATED_ADVANCE_PROOF_INVALID");
             var payment = services.GetService<IPaymentBookingService>() ?? throw new BookingRequestException("DEPENDENCY_UNAVAILABLE", 503);
             var summary = await payment.GetPaymentSummaryAsync(b.Id, token);
-            if (summary.BookingId != b.Id || summary.AppliedAdvanceAmount != b.AdvancePaymentAmount ||
-                summary.HasUnresolvedTransactions || summary.AppliedRemainingAmount != 0 ||
-                (await store.ReservationAsync(b.Id, token))?.ReservationStatus != ReservationStatus.Reserved)
-                throw new BookingRequestException("DEMO_TRIP_NOT_ELIGIBLE", 409);
-            // Do not start a simulated trip while another trip of this vehicle is actually ongoing.
-            if (start && await db.Set<RentalBooking>().AnyAsync(x => x.Id != b.Id &&
-                x.VehicleIdentityId == b.VehicleIdentityId && x.BookingStatus == BookingStatus.InProgress, token))
-                throw new BookingRequestException("DEMO_TRIP_NOT_ELIGIBLE", 409);
+            if (summary.BookingId != b.Id || summary.AppliedAdvanceAmount != b.AdvancePaymentAmount)
+                throw Reject("ADVANCE_AMOUNT_MISMATCH");
+            if (summary.HasUnresolvedTransactions) throw Reject("UNRESOLVED_PAYMENT_TRANSACTIONS");
+            if (b.TripFlowVersion < 2 ? summary.AppliedRemainingAmount != 0 :
+                start ? summary.AppliedRemainingAmount != 0 : !TripReturnPolicy.FullyPaid(b, summary))
+                throw Reject("REMAINING_PAYMENT_STATE_MISMATCH");
+            if ((await store.ReservationAsync(b.Id, token))?.ReservationStatus != ReservationStatus.Reserved)
+                throw Reject("RESERVATION_NOT_RESERVED");
+            // V2 Skip 1 only opens the simulated pickup payment, never starts a trip.
+            // Never open pickup payment while the same physical vehicle has an active trip.
+            // The lifecycle worker also rechecks before actual start.
+            var preparePickup = start && b.TripFlowVersion >= 2;
+            if (start && await store.HasOtherActiveTripAsync(b, token))
+                throw Reject("ANOTHER_TRIP_IN_PROGRESS");
             var now = clock.UtcNow;
             if ((!start && b.StartedAt > now) || (start && (b.ConfirmedAt > now || now >= b.ScheduledEndAt)))
-                throw new BookingRequestException("DEMO_TRIP_NOT_ELIGIBLE", 409);
-            var changed = start ? await lifecycle.TryStartAsync(b, now, true, actor, token)
+                throw Reject("TRIP_TIME_NOT_ELIGIBLE");
+            var changed = preparePickup ? TripReturnPolicy.TryPrepareDemoPickup(b, now)
+                : start ? await lifecycle.TryStartAsync(b, now, true, actor, token)
                 : await lifecycle.TryCompleteAsync(b, now, true, actor, token);
-            if (!changed) throw new BookingRequestException("DEMO_TRIP_NOT_ELIGIBLE", 409);
+            if (!changed) throw Reject("LIFECYCLE_REJECTED (see MRcar Pickup log)");
+            if (start && b.TripFlowVersion >= 2 && b.BookingStatus == BookingStatus.Confirmed)
+            {
+                // Only move the execution job, never the quote or reservation times.
+                var job = await db.ScheduledJobs.SingleAsync(x => x.EntityId == b.Id && x.JobType == "BOOKING_START", token);
+                if (job.Status == "PENDING") { job.DueAt = now; job.NextAttemptAt = null; }
+            }
             // Keep quote, booked time interval and buffer untouched. Only simulated actual times use now.
             // Normal worker sees the new state and safely finishes/skips its stale start/end jobs.
             db.AuditLogs.Add(new AuditLog { ActorId = actor, Module = "Booking", Action = expected,

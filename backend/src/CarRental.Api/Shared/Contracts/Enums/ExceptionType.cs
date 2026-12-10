@@ -24,5 +24,9 @@ public enum ExceptionType
     [JsonStringEnumMemberName("FALSE_TRIP_STATUS")]
     FalseTripStatus,
     [JsonStringEnumMemberName("OTHER")]
-    Other
+    Other,
+    [JsonStringEnumMemberName("VEHICLE_DAMAGE")]
+    VehicleDamage,
+    [JsonStringEnumMemberName("COLLATERAL_NOT_RETURNED")]
+    CollateralNotReturned
 }

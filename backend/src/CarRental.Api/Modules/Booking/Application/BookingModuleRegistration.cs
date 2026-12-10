@@ -20,6 +20,7 @@ public static class BookingModuleRegistration
         services.AddScoped<BookingPaymentEventDispatcher>(sp => new BookingPaymentEventDispatcher(sp.GetRequiredService<IPaymentBookingService>()));
         services.AddScoped<BookingScheduledLifecycle>();
         services.AddScoped<BookingTripSimulation>();
+        services.AddScoped<BookingReturnService>();
         services.AddHostedService<BookingLifecycleWorker>();
         services.AddScoped<BookingReviewService>();
         services.AddScoped<IReviewSummaryReader>(sp => sp.GetRequiredService<BookingReviewService>());

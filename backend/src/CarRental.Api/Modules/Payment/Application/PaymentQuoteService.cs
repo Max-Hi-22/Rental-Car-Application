@@ -158,6 +158,10 @@ public sealed class PaymentQuoteService(
 
         var fee = RentalPricingPolicy.CalculateCancellationFee(eligible, rateBps);
         var refund = eligible - fee;
+        if (snapshot.TripFlowVersion >= 2)
+            refund = checked(refund + await db.Set<PaymentRecord>().AsNoTracking()
+                .Where(p => p.BookingId == bookingId && p.PaymentKind == PaymentKind.Remaining)
+                .SumAsync(p => p.AppliedAmount, cancellationToken));
 
         return new CancellationEstimateDto(
             bookingId, true, null, CancellationPolicy.PolicyVersion, rateBps,

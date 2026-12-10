@@ -256,7 +256,7 @@ public sealed class PaymentBookingService(
                     amounts.OrdinaryRefundAmount, reasonCode, instruction.CancellationId, now, token);
 
             // False completion correction: refund every applied remaining amount and reverse owner lines.
-            if (instruction.PriorStatus == BookingStatus.Completed)
+            if (instruction.PriorStatus == BookingStatus.Completed || snapshot.TripFlowVersion >= 2)
             {
                 if (remaining is not null && remaining.AppliedAmount > 0)
                 {

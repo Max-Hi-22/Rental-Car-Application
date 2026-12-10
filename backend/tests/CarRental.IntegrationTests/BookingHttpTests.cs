@@ -15,6 +15,8 @@ public sealed class BookingHttpTests : IClassFixture<WebApplicationFactory<Progr
 
     [Theory]
     [InlineData("/api/v1/bookings/my")]
+    [InlineData("/api/v1/owner/statistics/revenue")]
+    [InlineData("/api/v1/admin/statistics/revenue")]
     [InlineData("/api/v1/owner/statistics/bookings")]
     [InlineData("/api/v1/admin/statistics/overview")]
     [InlineData("/api/v1/admin/statistics/bookings/export")]
@@ -33,6 +35,7 @@ public sealed class BookingHttpTests : IClassFixture<WebApplicationFactory<Progr
 
     [Theory]
     [InlineData("/api/v1/bookings/quotes")]
+    [InlineData("/api/v1/owner/bookings/" + Id + "/complete")]
     [InlineData("/api/v1/bookings")]
     [InlineData("/api/v1/owner/bookings/" + Id + "/accept")]
     [InlineData("/api/v1/owner/bookings/" + Id + "/reject")]

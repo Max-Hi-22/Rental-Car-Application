@@ -26,6 +26,7 @@ import {
 
 interface BookingPaymentPanelProps {
   bookingId: string
+  tripFlowVersion?: number
   isRenter: boolean
   allowedActions: string[]
   initialSummary: PaymentSummaryDto
@@ -34,6 +35,7 @@ interface BookingPaymentPanelProps {
 
 export function BookingPaymentPanel({
   bookingId,
+  tripFlowVersion = 1,
   isRenter,
   allowedActions,
   initialSummary,
@@ -265,7 +267,7 @@ export function BookingPaymentPanel({
         <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">
           <h3 className="font-semibold">Thanh toán phần còn lại (60%)</h3>
           <p>Còn phải thanh toán: <strong>{formatMoney(currentSummary.remainingRentalFee - currentSummary.appliedRemainingAmount)}</strong></p>
-          <p>Khoản này được thanh toán tại đây sau khi chuyến thuê hoàn thành và đủ điều kiện thanh toán.</p>
+          <p>{tripFlowVersion >= 2 ? 'Khoản này được thanh toán khi xe đủ điều kiện bàn giao, trước khi bắt đầu chuyến thuê.' : 'Khoản này được thanh toán tại đây sau khi chuyến thuê hoàn thành và đủ điều kiện thanh toán.'}</p>
         </div>
       )}
       {/* Pay remaining (60%) */}

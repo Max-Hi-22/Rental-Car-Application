@@ -54,7 +54,7 @@ export type TransitionSource = (typeof TransitionSourceValues)[number]
 export const CancellationReasonCodeValues = ['RENTER_REQUEST', 'OWNER_REQUEST', 'RENTER_NO_SHOW', 'OWNER_NO_SHOW', 'COLLATERAL_UNAVAILABLE', 'VEHICLE_UNAVAILABLE', 'VEHICLE_MISMATCH', 'ELIGIBILITY_FAILED', 'NO_FAULT', 'ADMIN_CORRECTION'] as const
 export type CancellationReasonCode = (typeof CancellationReasonCodeValues)[number]
 
-export const ExceptionTypeValues = ['RENTER_NO_SHOW', 'OWNER_NO_SHOW', 'VEHICLE_MISMATCH', 'COLLATERAL_UNAVAILABLE', 'VEHICLE_UNAVAILABLE', 'ELIGIBILITY_FAILED', 'TRIP_OVERDUE', 'TRIP_EARLY_END', 'FALSE_TRIP_STATUS', 'OTHER'] as const
+export const ExceptionTypeValues = ['RENTER_NO_SHOW', 'OWNER_NO_SHOW', 'VEHICLE_MISMATCH', 'COLLATERAL_UNAVAILABLE', 'VEHICLE_UNAVAILABLE', 'ELIGIBILITY_FAILED', 'TRIP_OVERDUE', 'TRIP_EARLY_END', 'FALSE_TRIP_STATUS', 'OTHER', 'VEHICLE_DAMAGE', 'COLLATERAL_NOT_RETURNED'] as const
 export type ExceptionType = (typeof ExceptionTypeValues)[number]
 
 export const BookingExceptionStatusValues = ['OPEN', 'RESOLVED', 'DISMISSED'] as const
