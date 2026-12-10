@@ -27,6 +27,7 @@ function queryString(filter: OwnerStatisticsFilter): string {
 }
 export const statisticsApi = {
   ownerDashboard: (filter: OwnerStatisticsFilter, signal?: AbortSignal) => readData<StatisticsDashboardDto>(`/owner/statistics/dashboard${queryString(filter)}`, signal),
+  overview: (area: StatisticsArea, filter: OwnerStatisticsFilter, signal?: AbortSignal) => readData<StatisticsDashboardDto>(`/${area}/statistics/overview${queryString(filter)}`, signal),
   report: (area: StatisticsArea, filter: OwnerStatisticsFilter, signal?: AbortSignal) => readData<StatisticsReportDto>(`/${area}/statistics/bookings${queryString(filter)}`, signal),
   options: (area: StatisticsArea, signal?: AbortSignal) => readData<FilterOptions>(`/${area}/statistics/options`, signal),
   export: async (area: StatisticsArea, filter: OwnerStatisticsFilter, format: 'csv' | 'xlsx') => {

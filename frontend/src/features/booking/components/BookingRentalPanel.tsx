@@ -54,7 +54,7 @@ function RentalForm({ vehicleId, initialSearch, canQuote, ready, signedIn }: { v
       // A concurrent acceptance can invalidate the interval after the preflight.
       if (error instanceof ApiClientError && error.errors.some(e => ['VEHICLE_UNAVAILABLE', 'VEHICLE_SCHEDULE_CONFLICT'].includes(e.code))) {
         const latest = await check().catch(() => null)
-        if (latest && !latest.isAvailable) throw new Error(rentalAvailabilityMessage(latest))
+        if (latest && !latest.isAvailable) throw new Error(rentalAvailabilityMessage(latest), { cause: error })
       }
       throw error
     }
