@@ -407,6 +407,7 @@ export interface StatisticsMetricsDto {
   noShowCount: number | null
   requestCancellationRate: number | null
   bookingStatusCounts: Record<string, number> | null
+  bookingCancellationReasonCounts?: Record<string, number> | null
   grossBookingValue: number | null
   netBookingValue: number | null
   customerCollectedAmount: number | null

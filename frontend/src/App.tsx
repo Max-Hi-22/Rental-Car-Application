@@ -15,6 +15,8 @@ import { HomePage } from './features/vehicle/pages/HomePage'
 
 import { PendingFeaturePage } from './shared/components/PendingFeaturePage'
 
+import { statisticsRoutes } from './features/statistics/StatisticsRoutes'
+
 function App() {
   return (
     <BrowserRouter>
@@ -27,6 +29,7 @@ function App() {
             {vehicleRoutes}
             {bookingRoutes}
             {paymentRoutes}
+            {statisticsRoutes}
             {promotionDefinitionRoutes}
 
             <Route

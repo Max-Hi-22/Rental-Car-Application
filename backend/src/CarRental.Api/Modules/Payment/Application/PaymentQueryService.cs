@@ -128,7 +128,7 @@ public sealed class PaymentQueryService(
             items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 
-    
+
     private async Task EnsureAccessAsync(
         Guid bookingId, Guid accountId, bool isAdmin, CancellationToken cancellationToken)
     {

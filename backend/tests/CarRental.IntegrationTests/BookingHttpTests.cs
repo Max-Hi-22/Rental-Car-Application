@@ -15,6 +15,9 @@ public sealed class BookingHttpTests : IClassFixture<WebApplicationFactory<Progr
 
     [Theory]
     [InlineData("/api/v1/bookings/my")]
+    [InlineData("/api/v1/owner/statistics/bookings")]
+    [InlineData("/api/v1/admin/statistics/overview")]
+    [InlineData("/api/v1/admin/statistics/bookings/export")]
     [InlineData("/api/v1/bookings/" + Id)]
     [InlineData("/api/v1/owner/bookings")]
     [InlineData("/api/v1/admin/bookings")]

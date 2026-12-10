@@ -1,14 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import { calendarDays, calendarLabel, calendarValue, monthShift, vietnamNow, calendarLowerBound, calendarInitialValue } from '../vehicleSearchCalendar'
 import type { CalendarTimeMode } from '../vehicleSearchCalendar'
 import '../pages/vehicleSearch.css'
 
 type Choice = { value: string; label: string }
 
-function usePopup() {
+function usePopup(root: RefObject<HTMLDivElement | null>, trigger: RefObject<HTMLButtonElement | null>) {
   const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
   const id = useId()
   useEffect(() => {
     if (!open) return
@@ -24,8 +23,8 @@ function usePopup() {
       document.removeEventListener('pointerdown', outside)
       document.removeEventListener('keydown', escape)
     }
-  }, [open])
-  return { open, setOpen, root, trigger, id, close: () => { setOpen(false); trigger.current?.focus() } }
+  }, [open, root, trigger])
+  return { open, setOpen, id, close: () => { setOpen(false); trigger.current?.focus() } }
 }
 
 function Chevron({ up = false }: { up?: boolean }) {
@@ -35,12 +34,14 @@ function Chevron({ up = false }: { up?: boolean }) {
 export function SearchChoice({ label, value, choices, onChange, variant = 'chip', disabled = false, searchable = false, hint }: {
   label: string; value: string; choices: Choice[]; onChange: (value: string) => void; variant?: 'chip' | 'glass' | 'sort' | 'field'; disabled?: boolean; searchable?: boolean; hint?: string
 }) {
-  const popup = usePopup()
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const popup = usePopup(root, trigger)
   const [query, setQuery] = useState('')
   const current = choices.find(item => item.value === value)?.label ?? value
   const visible = choices.filter(item => !item.value || item.label.toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi').trim()))
-  return <div ref={popup.root} className={`vs-choice vs-choice-${variant} ${popup.open ? 'vs-choice-open' : ''}`}>
-    <button ref={popup.trigger} type="button" className={variant === 'chip' || variant === 'sort' ? 'vs-chip vs-choice-trigger' : 'vs-choice-trigger'} aria-label={`${label}: ${current}`} aria-expanded={popup.open} aria-controls={popup.open ? popup.id : undefined} disabled={disabled} onClick={() => { setQuery(''); popup.setOpen(!popup.open) }}>
+  return <div ref={root} className={`vs-choice vs-choice-${variant} ${popup.open ? 'vs-choice-open' : ''}`}>
+    <button ref={trigger} type="button" className={variant === 'chip' || variant === 'sort' ? 'vs-chip vs-choice-trigger' : 'vs-choice-trigger'} aria-label={`${label}: ${current}`} aria-expanded={popup.open} aria-controls={popup.open ? popup.id : undefined} disabled={disabled} onClick={() => { setQuery(''); popup.setOpen(!popup.open) }}>
       <span className="vs-choice-text"><span className="vs-control-label">{label}{variant === 'chip' || variant === 'sort' ? ': ' : ''}</span><strong>{current}</strong></span><Chevron up={popup.open}/>
     </button>
     {popup.open && <div id={popup.id} role="group" aria-label={label} className="vs-popover vs-choice-menu">
@@ -69,7 +70,9 @@ function CalendarHeading({ month, lower = '', upper = '', onChange }: { month: s
 export function SearchDateTime({ label, value, onChange, min = '', max = '', disabled = false, minimumHint, mode = 'rental' }: {
   label: string; value: string; onChange: (value: string) => void; min?: string; max?: string; disabled?: boolean; minimumHint?: string; mode?: CalendarTimeMode
 }) {
-  const popup = usePopup()
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const popup = usePopup(root, trigger)
   const [month, setMonth] = useState(''), [day, setDay] = useState(''), [hour, setHour] = useState(''), [minute, setMinute] = useState('')
   const [earliest, setEarliest] = useState('')
   function openPicker() {
@@ -81,8 +84,8 @@ export function SearchDateTime({ label, value, onChange, min = '', max = '', dis
   const candidate = calendarValue(day, hour, minute)
   const valid = candidate !== null && (!earliest || candidate >= earliest) && (!max || candidate <= max)
   const today = vietnamNow().slice(0, 10)
-  return <div ref={popup.root} className={`vs-date ${popup.open ? 'vs-choice-open' : ''}`}>
-    <button type="button" ref={popup.trigger} className="vs-choice-trigger" aria-label={`${label}: ${calendarLabel(value)}`} aria-expanded={popup.open} aria-controls={popup.open ? popup.id : undefined} disabled={disabled} onClick={openPicker}>
+  return <div ref={root} className={`vs-date ${popup.open ? 'vs-choice-open' : ''}`}>
+    <button type="button" ref={trigger} className="vs-choice-trigger" aria-label={`${label}: ${calendarLabel(value)}`} aria-expanded={popup.open} aria-controls={popup.open ? popup.id : undefined} disabled={disabled} onClick={openPicker}>
       <span className="vs-choice-text"><span className="vs-control-label">{label}</span><strong>{calendarLabel(value)}</strong></span>
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h2m4 0h2m-8 4h2"/></svg>
     </button>
@@ -102,7 +105,9 @@ export function SearchDateTime({ label, value, onChange, min = '', max = '', dis
 export function SearchDateOnly({ label, value, onChange, min = '', max = '', allowPast = false, disabled = false }: {
   label: string; value: string; onChange: (value: string) => void; min?: string; max?: string; allowPast?: boolean; disabled?: boolean
 }) {
-  const popup = usePopup()
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const popup = usePopup(root, trigger)
   const today = vietnamNow().slice(0, 10)
   const lower = allowPast ? min : min > today ? min : today
   const [month, setMonth] = useState('')
@@ -113,8 +118,8 @@ export function SearchDateOnly({ label, value, onChange, min = '', max = '', all
     setDay(initial); setMonth(initial.slice(0, 7)); popup.setOpen(true)
   }
   const valid = (!lower || day >= lower) && (!max || day <= max) && calendarValue(day, '00', '00') !== null
-  return <div ref={popup.root} className={`vs-date ${popup.open ? 'vs-choice-open' : ''}`}>
-    <button type="button" ref={popup.trigger} className="vs-choice-trigger" aria-label={`${label}: ${value || 'Chọn ngày'}`} aria-expanded={popup.open} aria-controls={popup.open ? popup.id : undefined} disabled={disabled} onClick={openPicker}>
+  return <div ref={root} className={`vs-date ${popup.open ? 'vs-choice-open' : ''}`}>
+    <button type="button" ref={trigger} className="vs-choice-trigger" aria-label={`${label}: ${value || 'Chọn ngày'}`} aria-expanded={popup.open} aria-controls={popup.open ? popup.id : undefined} disabled={disabled} onClick={openPicker}>
       <span className="vs-choice-text"><span className="vs-control-label">{label}</span><strong>{value ? value.split('-').reverse().join('/') : 'Chọn ngày'}</strong></span>
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h2m4 0h2m-8 4h2"/></svg>
     </button>

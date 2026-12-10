@@ -1,7 +1,7 @@
 import { getProvinceName } from '../../../shared/utils/provinces'
 import { useCallback, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { formatMoney, formatDateTime } from '../../../shared/utils/format'
+import { formatMoney } from '../../../shared/utils/format'
 import { VehicleTypeValues, TransmissionTypeValues } from '../../../shared/types/enums'
 import { useLoad } from '../../booking/components/useBookingLoad'
 import { field, panel, errorText, toVietnamUtc } from '../../booking/components/bookingHelpers'
