@@ -1,10 +1,10 @@
-﻿
 using CarRental.Api.Shared.Contracts;
 
 namespace CarRental.Api.Modules.Statistics.Infrastructure.Overview;
 
 public sealed class BookingStatisticsDashboardReader(
-    BookingStatisticsReader bookingReader)
+    BookingStatisticsReader bookingReader,
+    VehicleStatisticsReader vehicleReader)
 {
     public async Task<StatisticsDashboardDto> GetDashboardAsync(
         StatisticsFilterDto filter,
@@ -39,6 +39,14 @@ public sealed class BookingStatisticsDashboardReader(
             await bookingReader.GetRequestCancellationRateAsync(
                 filter, scope, cancellationToken);
 
+        var now = DateTimeOffset.UtcNow;
+
+        var vehicleSnapshot = await vehicleReader.GetSnapshotAsync(
+            filter,
+            scope,
+            now,
+            cancellationToken);
+
         var metrics = new StatisticsMetricsDto
         {
             BookingRequestCount = bookingRequestCount,
@@ -47,10 +55,14 @@ public sealed class BookingStatisticsDashboardReader(
             ExpiredBookingCount = expiredBookingCount,
             CancelledBookingCount = cancelledBookingCount,
             NoShowCount = noShowCount,
-            RequestCancellationRate = cancellationRate
-        };
+            RequestCancellationRate = cancellationRate,
 
-        var now = DateTimeOffset.UtcNow;
+            VehicleCount = vehicleSnapshot.VehicleCount,
+            ActiveVehicleCount = vehicleSnapshot.ActiveVehicleCount,
+            RentedVehicleCount = vehicleSnapshot.RentedVehicleCount,
+            SafetyBlockedVehicleCount =
+                vehicleSnapshot.SafetyBlockedVehicleCount
+        };
 
         return new StatisticsDashboardDto(
             filter,
